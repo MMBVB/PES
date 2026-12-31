@@ -65,6 +65,10 @@ The repository has a pinned Gradle 8.14.9 distribution URL and SHA-256, but `gra
 7. Perform a real provider request only when an authorized credential and endpoint are configured.
 8. Test ordinary Iranian mobile and fixed internet paths without VPN before making an Iran-accessibility claim.
 
-## 7. Acceptance
+## 7. P4 work begun after the P3 audit
+
+The authoritative P4 scope was recovered from the user's Library copy of PES Master Blueprint 1.0. P4 is Memory v1, not Life OS or local inference. The first backend candidate-extraction endpoint is recorded in `docs/P4_IMPLEMENTATION_REPORT.md`; it is source-only until CI and the Android approval/storage path are verified.
+
+## 8. Acceptance
 
 P3 remains **not accepted** until all required CI jobs have successful conclusions and the remaining external/live checks are explicitly verified or retained as blockers. A source implementation or configured workflow is not a passing test.

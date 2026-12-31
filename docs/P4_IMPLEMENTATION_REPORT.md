@@ -48,9 +48,18 @@ The Master Blueprint requires a memory item to carry at least an ID, type, conte
 | Migration | Versioned schema migration tests with rollback/failure behavior |
 | UX | RTL, empty/loading/error, accessibility and confirmation states |
 
-## 4. Implementation status
+## 4. Initial implementation slice (2027-01-01)
 
-No P4 feature is considered complete merely because the data model or UI exists. Each row above must have code, integration, tests and evidence. Current repository status is P3 source implementation; there is no memory module, durable memory store, extraction endpoint, approval workflow, or memory UI in the audited tree.
+- Added authenticated `POST /v1/memory/candidates` to the backend. It accepts a bounded, source-ID-labelled transcript and asks the configured provider for structured candidate proposals.
+- The endpoint does not persist or confirm memories. It returns `requires_user_approval=true` and `stored=false`.
+- Added strict Pydantic input validation, source-ID validation, duplicate source rejection, a bounded prompt, strict output schema validation, deduplication, and default-deny filtering for sensitive/credential-like candidates.
+- Added parser unit tests and API tests for approval gating, authentication and duplicate source IDs.
+- Commit: `056375a4685fbea25af1c486371378241edf523b`.
+- Verification: **not yet run in CI**. The first workflow for this commit is pending. This slice is not a complete P4 implementation.
+
+## 5. Remaining implementation status
+
+No P4 feature is considered complete merely because a data model or UI exists. Confirmed-memory persistence, Android Keystore encryption, candidate review/approval UI, edit/delete/export, bounded retrieval integration, migrations, and device tests are still outstanding. Each must have code, integration, tests and evidence.
 
 ## 5. Deferred work
 

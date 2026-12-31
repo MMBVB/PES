@@ -44,6 +44,10 @@ Date-only values use `LocalDate` and `PersianDate`; real moments use `Instant`. 
 Manual construction at the app composition root remains sufficient for the current small graph. Hilt is not introduced. Revisit only when graph complexity, scoped bindings, or test setup materially justify it.
 
 
+## P4 Memory v1 (in progress)
+
+The Master Blueprint defines P4 as structured memory, candidate extraction, user approval, relevant retrieval, edit/delete/export and lifecycle tests. ADR-022 proposes explicit user-triggered extraction, local-first encrypted confirmed memory, provenance and default-deny sensitive filtering. The backend currently exposes only an authenticated, non-persisting candidate proposal endpoint; Android storage and approval UI are not yet implemented. See `docs/P4_IMPLEMENTATION_REPORT.md`.
+
 ## Future local intelligence and personal memory direction
 
 ADR-021 approves a provider-neutral inference boundary, a device-capability-aware Android local model path, structured personal memory independent of cloud vendors, user-controlled automatic learning, and resilient online/offline routing. These are architecture constraints for a dedicated future phase; they do not expand P3 scope. The current Android chat and P3 backend do not yet provide local model inference or persistent personal memory. See `docs/LOCAL_INTELLIGENCE_ROADMAP.md`.

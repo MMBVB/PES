@@ -1,5 +1,7 @@
 # PES Project State
 
+**Latest execution update:** 2027-01-01. P3 stabilization audit is recorded in `docs/P3_STABILIZATION_REPORT.md`. The previous backend CI root cause was dependency incompatibility during test collection; compatible exact pins are now in `backend/requirements.txt`, but the corrective CI run is pending. P4 scope is confirmed from PES Master Blueprint 1.0: Memory v1. The first P4 backend candidate-extraction API is committed but not yet CI-verified; no confirmed-memory persistence or Android approval UI is complete yet. See `docs/P4_IMPLEMENTATION_REPORT.md` and ADR-022.
+
 **Snapshot:** 2026-12-31  
 **Scope:** P1 + P2 source implementation present; P3 backend, Android/OIDC and SSE integration source present; production acceptance not met  
 **Build verification:** Source-level and isolated JVM checks completed; full Android build remains blocked in the authoring environment (Android SDK unavailable; Gradle distribution cannot be downloaded because DNS/network access is unavailable).

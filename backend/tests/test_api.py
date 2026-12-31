@@ -351,6 +351,8 @@ if __name__ == "__main__":
 
 
     def test_memory_candidates_are_untrusted_and_require_approval(self):
+        from pes_ai.providers import ProviderReply
+
         class ExtractionProvider:
             name = "memory-test-provider"
             async def complete(self, messages, model, max_tokens):
