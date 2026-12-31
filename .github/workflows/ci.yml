@@ -117,7 +117,34 @@ jobs:
           docker compose --env-file infra/.env -f infra/docker-compose.keycloak.yml exec -T keycloak /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user pes-admin --password "$KC_ADMIN_PASSWORD"
           docker compose --env-file infra/.env -f infra/docker-compose.keycloak.yml exec -T keycloak /opt/keycloak/bin/kcadm.sh create users -r pes-dev -s username=pes-ci-user -s enabled=true -s email=pes-ci-user@example.invalid -s emailVerified=true
           docker compose --env-file infra/.env -f infra/docker-compose.keycloak.yml exec -T keycloak /opt/keycloak/bin/kcadm.sh set-password -r pes-dev --username pes-ci-user --new-password "$TEST_PASSWORD"
-      - name: Run emulator tests against live Keycloak
+      - name: Start PES backend with real OIDC verification and deterministic CI AI
+        env:
+          PES_ENV: test
+          PES_AUTH_MODE: oidc
+          PES_OIDC_ISSUER: http://10.0.2.2:8081/realms/pes-dev
+          PES_OIDC_JWKS_URL: http://127.0.0.1:8081/realms/pes-dev/protocol/openid-connect/certs
+          PES_OIDC_AUDIENCE: pes-api
+          PES_TEST_FAKE_PROVIDER: "true"
+          PES_DATABASE_PATH: /tmp/pes-ci-e2e.sqlite3
+        run: |
+          python -m pip install -r backend/requirements.txt
+          cd backend
+          nohup python -m uvicorn pes_ai.main:app --host 0.0.0.0 --port 8000 > /tmp/pes-backend.log 2>&1 &
+          echo $! > /tmp/pes-backend.pid
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent http://127.0.0.1:8000/health > /tmp/pes-backend-health.json; then
+              break
+            fi
+            sleep 2
+          done
+          python - <<'PY'
+          import json
+          health = json.load(open('/tmp/pes-backend-health.json', encoding='utf-8'))
+          assert health['status'] == 'ok', health
+          assert health['provider_configured'] is True, health
+          print('PES backend is ready with isolated deterministic CI provider')
+          PY
+      - name: Run emulator tests against live Keycloak and PES backend
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -132,6 +159,9 @@ jobs:
             -PPES_BACKEND_BASE_URL=http://10.0.2.2:8000
             -Pandroid.testInstrumentationRunnerArguments.pes.oidc.username=pes-ci-user
             -Pandroid.testInstrumentationRunnerArguments.pes.oidc.password=$PES_TEST_PASSWORD
+      - name: Show backend logs on failure
+        if: failure()
+        run: cat /tmp/pes-backend.log || true
       - name: Show Keycloak logs on failure
         if: failure()
         run: docker compose --env-file infra/.env -f infra/docker-compose.keycloak.yml logs --no-color
