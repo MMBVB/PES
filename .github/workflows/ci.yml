@@ -33,6 +33,12 @@ jobs:
         env:
           PYTHONPATH: backend
         run: python -m pytest -q -W error backend/tests
+      - name: Validate production Compose configuration
+        run: |
+          cp .env.production.example .env.production
+          docker compose -f infra/docker-compose.deploy.yml config --quiet
+      - name: Build production backend image
+        run: docker build --file backend/Dockerfile --tag pes-backend:ci backend
 
   android:
     name: Android compile, unit tests and release packaging
