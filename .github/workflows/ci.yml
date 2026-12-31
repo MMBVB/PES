@@ -58,14 +58,17 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.14.9'
-      - name: Verify Gradle and Android toolchain
-        run: gradle --version && sdkmanager --list_installed
+      - name: Verify Gradle Wrapper and Android toolchain
+        run: |
+          test -f gradle/wrapper/gradle-wrapper.jar
+          test -x ./gradlew
+          sha256sum gradle/wrapper/gradle-wrapper.jar
+          ./gradlew --version
+          sdkmanager --list_installed
       - name: Run Android unit tests
-        run: gradle testDebugUnitTest --no-daemon
+        run: ./gradlew testDebugUnitTest --no-daemon
       - name: Run Android lint
-        run: gradle lint --no-daemon
+        run: ./gradlew lint --no-daemon
       - name: Upload Android lint reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -131,8 +134,6 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools" "system-images;android-36;google_apis_playstore;x86_64"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.14.9'
       - name: Start Keycloak for Android emulator integration
         run: |
           KC_ADMIN_PASSWORD="$(openssl rand -hex 24)"
@@ -195,7 +196,7 @@ jobs:
           arch: x86_64
           target: google_apis_playstore
           script: >-
-            gradle connectedDebugAndroidTest --no-daemon
+            ./gradlew connectedDebugAndroidTest --no-daemon
             -PPES_ALLOW_HTTP_DEV=true
             -PPES_OIDC_ISSUER=http://10.0.2.2:8081/realms/pes-dev
             -PPES_OIDC_CLIENT_ID=pes-android
