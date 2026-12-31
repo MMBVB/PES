@@ -147,7 +147,7 @@ class ChatViewModel(
                 completedConversationId?.let { id ->
                     viewModelScope.launch {
                         backend.history(id).onSuccess { history ->
-                            if (!_uiState.value.isSending && _uiState.value.conversationId == id) {
+                            if (!_uiState.value.isSending && _uiState.value.conversationId == id && history.isNotEmpty()) {
                                 _uiState.value = _uiState.value.copy(messages = history.map { item ->
                                     ChatMessage(id = item.id, role = if (item.role == "user") ChatRole.USER else ChatRole.ASSISTANT,
                                         text = item.content, status = ChatMessageStatus.COMPLETED,
