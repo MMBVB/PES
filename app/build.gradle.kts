@@ -19,6 +19,7 @@ android {
     defaultConfig {
         applicationId = "com.pes.evolution"
         manifestPlaceholders["appAuthRedirectScheme"] = "com.pes.evolution"
+        manifestPlaceholders["usesCleartextTraffic"] = allowLocalHttp.toString()
         minSdk = 26
         targetSdk = 36
         versionCode = 1
