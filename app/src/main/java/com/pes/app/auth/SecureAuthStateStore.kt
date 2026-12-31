@@ -34,7 +34,7 @@ class SecureAuthStateStore(context: Context) {
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
-        val encrypted = cipher.iv + cipher.doFinal(state.jsonSerialize().toByteArray(Charsets.UTF_8))
+        val encrypted = cipher.iv + cipher.doFinal(state.jsonSerialize().toString().toByteArray(Charsets.UTF_8))
         preferences.edit().putString("auth_state", Base64.encodeToString(encrypted, Base64.NO_WRAP)).apply()
     }
 
