@@ -18,6 +18,7 @@ android {
 
     defaultConfig {
         applicationId = "com.pes.evolution"
+        manifestPlaceholders["appAuthRedirectScheme"] = "com.pes.evolution"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
