@@ -1,0 +1,33 @@
+services:
+  pes-backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    image: pes-backend:production
+    container_name: pes-backend
+    restart: unless-stopped
+    env_file:
+      - ../.env.production
+    environment:
+      PES_ENV: production
+      PES_AUTH_MODE: oidc
+      PES_DATABASE_PATH: /data/pes.sqlite3
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - pes_backend_data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+volumes:
+  pes_backend_data:
