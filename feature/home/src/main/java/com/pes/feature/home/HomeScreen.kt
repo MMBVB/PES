@@ -140,7 +140,7 @@ private fun QuickActions(onOpenChat: () -> Unit, onOpenLife: () -> Unit) {
             TextButton(onClick = onOpenChat) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("گفت‌وگو با PES", color = PESColors.SoftTeal, style = MaterialTheme.typography.titleSmall)
-                    Text("رابط محلی · بدون AI", color = PESColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                    Text("درگاه AI · نیازمند ورود امن", color = PESColors.TextMuted, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -252,7 +252,7 @@ private fun CompanionCard() {
             Text("همراه PES", color = PESColors.SoftTeal, style = MaterialTheme.typography.labelLarge)
             Text("فناوری در خدمت رشد واقعی.", color = PESColors.SoftWhite, style = MaterialTheme.typography.headlineSmall)
             Text(
-                "فضای همراه هوشمند در نسخه‌های آینده، با کنترل و انتخاب کامل تو، فعال خواهد شد.",
+                "گفت‌وگوی هوشمند پایه با نشست امن در بخش گفت‌وگو در دسترس است؛ همراهی پیشرفته در مراحل بعدی توسعه می‌یابد.",
                 color = PESColors.TextSecondary,
                 style = MaterialTheme.typography.bodyMedium
             )

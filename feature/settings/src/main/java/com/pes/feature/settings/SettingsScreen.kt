@@ -112,7 +112,7 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    "این نسخه، پایه اولیه محصول است. قابلیت‌های هوشمند در مراحل بعدی و با حفظ کنترل کاربر توسعه پیدا می‌کنند.",
+                    "گفت‌وگوی هوشمند از طریق درگاه Backend و با نشست امن قابل استفاده است؛ قابلیت‌های دیگر به‌صورت مرحله‌ای و با حفظ کنترل کاربر توسعه می‌یابند.",
                     color = PESColors.TextSecondary,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -125,7 +125,7 @@ fun SettingsScreen(
             Text("حریم خصوصی", color = PESColors.SoftTeal, style = MaterialTheme.typography.titleMedium)
             PESCard(modifier = Modifier.fillMaxWidth()) {
                 Text("ذخیره‌سازی محلی", color = PESColors.SoftWhite, style = MaterialTheme.typography.titleSmall)
-                Text("تنظیمات و اطلاعات پایه پروفایل روی همین دستگاه ذخیره می‌شوند. در این نسخه حساب کاربری، همگام‌سازی ابری، تحلیل‌گر و اتصال شبکه‌ای وجود ندارد.", color = PESColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("تنظیمات و پروفایل روی همین دستگاه می‌مانند. پیام‌های گفت‌وگو برای پاسخ هوشمند به Backend ارسال و در تاریخچه حساب ذخیره می‌شوند. همگام‌سازی ابری پروفایل و تنظیمات فعال نیست؛ ذخیره‌سازی سرور فعلی هنوز تضمین رمزنگاری در حالت سکون و سیاست نگهداری نهایی ندارد.", color = PESColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(10.dp))
                 HorizontalDivider(color = PESColors.Divider)
                 Spacer(Modifier.height(10.dp))
