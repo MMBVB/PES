@@ -62,7 +62,7 @@ jobs:
         run: |
           test -f gradle/wrapper/gradle-wrapper.jar
           test -x ./gradlew
-          sha256sum gradle/wrapper/gradle-wrapper.jar
+          sha256sum --check gradle/wrapper/gradle-wrapper.jar.sha256
           ./gradlew --version
           sdkmanager --list_installed
       - name: Run Android unit tests
