@@ -31,3 +31,8 @@ infra/.env.*
 
 # Local backend runtime database (when launched from repository root)
 /data/
+
+# Production deployment secrets (keep the example template tracked)
+.env.production
+.env.production.*
+!.env.production.example
