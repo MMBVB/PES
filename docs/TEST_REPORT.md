@@ -1,0 +1,74 @@
+# PES — Consolidated Verification Report
+
+**Snapshot:** 2026-12-31  
+**Scope:** P1 Foundation, P2 Core App Experience, P3 AI Infrastructure + Android OIDC/SSE source integration  
+**Overall status:** Source implementation and backend regression suite are present. Full Android build, live identity/provider integration, and production deployment are not verified; do not treat this snapshot as a production release.
+
+## Verified in this environment
+
+### P1/P2 Android source
+
+- Project modules, Gradle Kotlin DSL files, Version Catalog and module dependency declarations were inspected.
+- Persian calendar implementation was compiled independently with `kotlinc`; 73,414 Gregorian-to-Persian-to-Gregorian round trips covering 1900-01-01 through 2100-12-31 passed. Nowruz, leap-year and Tehran timezone boundary fixtures passed.
+- Chat, Profile and Settings ViewModel behavior was checked with isolated Kotlin/JVM harnesses and minimal platform stubs. These checks cover state logic only, not Android framework or Compose runtime behavior.
+- Version Catalog TOML and Android XML resources/manifests were parsed successfully.
+- Added the missing tracked local configuration templates `infra/.env.keycloak.example` and `backend/.env.example`; verified the Keycloak Compose YAML, realm JSON, Gradle TOML and environment-template presence. Backend README now explicitly exports `.env` before starting Uvicorn (it is not auto-loaded by Python).
+- Removed the empty local SQLite runtime database from the source delivery and added the repository-root `/data/` runtime path to `.gitignore`.
+- Compose UI and Android instrumentation test source files exist but have not been executed through Gradle.
+
+### P3 backend
+
+Command:
+
+```bash
+PYTHONPATH=backend python -m pytest -q -W error backend/tests
+```
+
+Result: **55 passed, 7 subtests passed**.
+
+Python bytecode compilation also passed:
+
+```bash
+python -m compileall -q backend/pes_ai backend/tests
+```
+
+The suite covers API authentication, OIDC/JWKS verification with generated test keys, owner isolation, model/provider routing, provider configuration failures, SSE terminal/error handling, context budgeting, cost/usage accounting, request idempotency, concurrent claims, lease renewal/fencing, and relevant configuration validation. Provider calls are mocked; this is not evidence of live provider connectivity.
+
+## Not verified / external blockers
+
+- Android Gradle Sync, `:app:assembleDebug`, `testDebugUnitTest`, and `:app:connectedDebugAndroidTest` were not completed.
+- No APK was generated and no Android emulator or physical device UI test was run.
+- The environment has JDK 21 and `kotlinc`, but no installed Gradle, standard `gradle-wrapper.jar`, verified Android SDK, `adb`, emulator, or cached Gradle distribution.
+- Downloading the pinned Gradle distribution and Android dependencies was blocked by DNS/network resolution failure. The repository's `gradlew` and `gradlew.bat` are checksum-validating custom bootstrap scripts, not the standard Gradle Wrapper scripts.
+- Keycloak was not started in this environment; AppAuth browser login/registration, AndroidKeyStore encryption, token refresh, logout, and callback lifecycle have not been exercised on an Android device.
+- No production HTTPS backend deployment, real OIDC issuer/JWKS, provider API credentials, or live provider request/stream was available.
+- SQLite and the in-process rate limiter are single-instance development components. Distributed rate limiting, managed encrypted production storage, retention/backup policy, operational monitoring, and independent security review remain deployment work.
+- VPN-free reachability from ordinary Iranian mobile carriers/ISPs has not been tested.
+
+## P3 acceptance boundary
+
+P3 source includes the FastAPI gateway, OIDC/JWKS validation, Android AppAuth Authorization Code + PKCE integration, encrypted auth-state storage, Android HTTP/SSE client, ChatViewModel wiring, provider routing, bounded context, conversation history, idempotency, and backend regression tests. The app is configured to fail closed when required endpoints, credentials, or a valid user session are absent. It must not be described as a live-connected or production-ready AI service until the external checks above pass.
+
+## Next external verification sequence
+
+On a machine with Android Studio/SDK Platform 36, Build Tools, JDK 17+, and network access to the configured repositories:
+
+```bash
+./gradlew --version
+./gradlew :app:assembleDebug
+./gradlew testDebugUnitTest
+./gradlew :app:connectedDebugAndroidTest
+```
+
+Then start the documented local Keycloak environment, configure a development HTTPS (or explicitly permitted emulator-local HTTP) backend and test credentials, and execute login, registration, token refresh, logout, chat streaming, retry, history, and account-isolation flows on an emulator/device. Live provider and production deployment checks must follow separately.
+
+## Additional Android/Keycloak CI coverage — 2026-12-31
+
+Added (not yet executed in this authoring environment):
+
+- `app/src/androidTest/java/com/pes/app/auth/LiveKeycloakDiscoveryTest.kt`: verifies AppAuth discovery from an API 36 emulator against the live Keycloak container via `10.0.2.2`.
+- `app/src/androidTest/java/com/pes/app/auth/LiveKeycloakLoginTest.kt`: launches the actual browser-based Keycloak login page, authenticates an ephemeral CI user, receives the AppAuth redirect and verifies the app's signed-in state after authorization-code token exchange.
+- The emulator CI job provisions Keycloak and creates random per-run admin/test-user passwords. Test credentials are passed through instrumentation arguments and are not compiled into BuildConfig or APK resources.
+- The emulator job uses a Google Play system image to provide a browser for the AppAuth Custom Tab flow.
+
+These are configured tests, not passing test results. A successful GitHub Actions run is required to mark Android build, emulator, or live Keycloak acceptance as passed.

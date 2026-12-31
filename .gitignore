@@ -10,12 +10,17 @@ local.properties
 *.apk
 *.aab
 captures/
+
+# P3 backend local secrets and runtime data
 backend/.env
 backend/.venv/
 backend/data/
 backend/__pycache__/
 backend/**/__pycache__/
+
 backend/*.sqlite3
+
+# Python test/cache artifacts
 .pytest_cache/
 **/.pytest_cache/
 *.pyc
@@ -23,4 +28,6 @@ backend/*.sqlite3
 infra/.env
 infra/.env.*
 !infra/.env.keycloak.example
+
+# Local backend runtime database (when launched from repository root)
 /data/

@@ -1,0 +1,183 @@
+name: PES CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pes-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests and static checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend and test dependencies
+        run: python -m pip install -r backend/requirements.txt pytest
+      - name: Compile backend modules
+        run: python -m compileall -q backend/pes_ai backend/tests
+      - name: Run backend tests
+        env:
+          PYTHONPATH: backend
+        run: python -m pytest -q -W error backend/tests
+
+  android:
+    name: Android compile, unit tests and release packaging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.9'
+      - name: Verify Gradle and Android toolchain
+        run: gradle --version && sdkmanager --list_installed
+      - name: Run Android unit tests
+        run: gradle testDebugUnitTest --no-daemon
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
+      - name: Build release APK
+        run: gradle assembleRelease --no-daemon
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pes-android-apks
+          if-no-files-found: error
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+
+  android-instrumentation:
+    name: Android emulator instrumentation tests
+    runs-on: ubuntu-latest
+    needs: android
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools" "system-images;android-36;google_apis_playstore;x86_64"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.9'
+      - name: Start Keycloak for Android emulator integration
+        run: |
+          KC_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$KC_ADMIN_PASSWORD"
+          echo "KC_ADMIN_PASSWORD=$KC_ADMIN_PASSWORD" >> "$GITHUB_ENV"
+          printf 'KC_BOOTSTRAP_ADMIN_USERNAME=pes-admin\nKC_BOOTSTRAP_ADMIN_PASSWORD=%s\nKC_HOSTNAME=http://10.0.2.2:8081\nKC_BIND_ADDRESS=0.0.0.0\n' "$KC_ADMIN_PASSWORD" > infra/.env
+          docker compose --env-file infra/.env -f infra/docker-compose.keycloak.yml up -d
+          for attempt in $(seq 1 90); do
+            if curl --fail --silent http://127.0.0.1:8081/realms/pes-dev/.well-known/openid-configuration >/tmp/pes-oidc.json; then
+              break
+            fi
+            sleep 2
+          done
+          test -s /tmp/pes-oidc.json
+          python - <<'PY'
+          import json
+          metadata = json.load(open('/tmp/pes-oidc.json', encoding='utf-8'))
+          assert metadata['issuer'] == 'http://10.0.2.2:8081/realms/pes-dev', metadata['issuer']
+          PY
+      - name: Create ephemeral Keycloak test user
+        run: |
+          TEST_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$TEST_PASSWORD"
+          echo "PES_TEST_PASSWORD=$TEST_PASSWORD" >> "$GITHUB_ENV"
+          docker compose --env-file infra/.env -f infra/docker-compose.keycloak.yml exec -T keycloak /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user pes-admin --password "$KC_ADMIN_PASSWORD"
+          docker compose --env-file infra/.env -f infra/docker-compose.keycloak.yml exec -T keycloak /opt/keycloak/bin/kcadm.sh create users -r pes-dev -s username=pes-ci-user -s enabled=true -s email=pes-ci-user@example.invalid -s emailVerified=true
+          docker compose --env-file infra/.env -f infra/docker-compose.keycloak.yml exec -T keycloak /opt/keycloak/bin/kcadm.sh set-password -r pes-dev --username pes-ci-user --new-password "$TEST_PASSWORD"
+      - name: Run emulator tests against live Keycloak
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis_playstore
+          script: >-
+            gradle connectedDebugAndroidTest --no-daemon
+            -PPES_ALLOW_HTTP_DEV=true
+            -PPES_OIDC_ISSUER=http://10.0.2.2:8081/realms/pes-dev
+            -PPES_OIDC_CLIENT_ID=pes-android
+            -PPES_OIDC_REDIRECT_URI=com.pes.evolution:/oauth2redirect
+            -PPES_BACKEND_BASE_URL=http://10.0.2.2:8000
+            -Pandroid.testInstrumentationRunnerArguments.pes.oidc.username=pes-ci-user
+            -Pandroid.testInstrumentationRunnerArguments.pes.oidc.password=$PES_TEST_PASSWORD
+      - name: Show Keycloak logs on failure
+        if: failure()
+        run: docker compose --env-file infra/.env -f infra/docker-compose.keycloak.yml logs --no-color
+      - name: Stop Keycloak
+        if: always()
+        run: docker compose --env-file infra/.env -f infra/docker-compose.keycloak.yml down -v
+
+  keycloak-smoke:
+    name: Live Keycloak discovery and JWKS smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Start local Keycloak with imported PES realm
+        run: |
+          KC_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$KC_ADMIN_PASSWORD"
+          echo "KC_ADMIN_PASSWORD=$KC_ADMIN_PASSWORD" >> "$GITHUB_ENV"
+          printf 'KC_BOOTSTRAP_ADMIN_USERNAME=pes-admin\nKC_BOOTSTRAP_ADMIN_PASSWORD=%s\nKC_HOSTNAME=http://localhost:8081\n' "$KC_ADMIN_PASSWORD" > infra/.env
+          docker compose --env-file infra/.env -f infra/docker-compose.keycloak.yml up -d
+      - name: Wait for realm discovery endpoint
+        run: |
+          for attempt in $(seq 1 90); do
+            if curl --fail --silent http://localhost:8081/realms/pes-dev/.well-known/openid-configuration > /tmp/pes-oidc.json; then
+              break
+            fi
+            sleep 2
+          done
+          test -s /tmp/pes-oidc.json
+      - name: Validate issuer and JWKS endpoint
+        run: |
+          python - <<'PY'
+          import json, urllib.request
+          with open('/tmp/pes-oidc.json', encoding='utf-8') as f:
+              metadata = json.load(f)
+          assert metadata['issuer'] == 'http://localhost:8081/realms/pes-dev', metadata['issuer']
+          assert metadata['authorization_endpoint'].startswith(metadata['issuer'] + '/protocol/openid-connect/auth')
+          assert metadata['token_endpoint'].startswith(metadata['issuer'] + '/protocol/openid-connect/token')
+          with urllib.request.urlopen(metadata['jwks_uri'], timeout=10) as response:
+              jwks = json.load(response)
+          assert isinstance(jwks.get('keys'), list) and jwks['keys'], 'JWKS key set is empty'
+          print('Keycloak discovery and JWKS verified')
+          PY
+      - name: Show Keycloak logs on failure
+        if: failure()
+        run: docker compose --env-file infra/.env -f infra/docker-compose.keycloak.yml logs --no-color
+      - name: Stop Keycloak
+        if: always()
+        run: docker compose --env-file infra/.env -f infra/docker-compose.keycloak.yml down -v

@@ -1,0 +1,59 @@
+package com.pes.app.auth
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import com.pes.app.MainActivity
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.TimeUnit
+
+/** Exercises the real browser-based Authorization Code + PKCE round trip against CI Keycloak. */
+@RunWith(AndroidJUnit4::class)
+class LiveKeycloakLoginTest {
+    @get:Rule val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun userCanSignInThroughKeycloakBrowserAndReturnToApp() {
+        val arguments = InstrumentationRegistry.getArguments()
+        val username = arguments.getString("pes.oidc.username")
+        val password = arguments.getString("pes.oidc.password")
+        org.junit.Assume.assumeTrue(
+            "Live Keycloak credentials are supplied only by the dedicated CI job",
+            !username.isNullOrBlank() && !password.isNullOrBlank()
+        )
+        assertTrue("CI test username must not be blank", username!!.isNotBlank())
+        assertTrue("CI test password must not be blank", password!!.isNotBlank())
+
+        composeRule.onNodeWithText("گفت‌وگو").performClick()
+        composeRule.onNodeWithText("ورود").performClick()
+
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val usernameField = device.wait(Until.findObject(By.res("username")), TimeUnit.SECONDS.toMillis(45))
+        assertNotNull("Keycloak username field did not appear in the browser", usernameField)
+        usernameField!!.setText(username!!)
+
+        val passwordField = device.wait(Until.findObject(By.res("password")), TimeUnit.SECONDS.toMillis(10))
+        assertNotNull("Keycloak password field did not appear in the browser", passwordField)
+        passwordField!!.setText(password!!)
+
+        val submit = device.wait(Until.findObject(By.res("kc-login")), TimeUnit.SECONDS.toMillis(10))
+        assertNotNull("Keycloak sign-in button did not appear", submit)
+        submit!!.click()
+
+        composeRule.waitUntil(60_000) {
+            composeRule.onAllNodesWithText("نشست امن فعال است").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("نشست امن فعال است").assertIsDisplayed()
+    }
+}

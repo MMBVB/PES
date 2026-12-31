@@ -1,0 +1,16 @@
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.3
+    command: ["start-dev", "--import-realm", "--http-port=8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:-pes-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?Set KC_BOOTSTRAP_ADMIN_PASSWORD in infra/.env}
+      KC_HOSTNAME: ${KC_HOSTNAME:-http://localhost:8081}
+    ports:
+      - "${KC_BIND_ADDRESS:-127.0.0.1}:8081:8080"
+    volumes:
+      - ./keycloak/realm-pes-dev.json:/opt/keycloak/data/import/realm-pes-dev.json:ro
+      - pes-keycloak-data:/opt/keycloak/data/h2
+    restart: unless-stopped
+volumes:
+  pes-keycloak-data:
