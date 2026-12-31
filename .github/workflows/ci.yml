@@ -79,9 +79,9 @@ jobs:
             **/build/reports/lint-results-*.html
             **/build/reports/lint-results-*.xml
       - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon
       - name: Build release APK
-        run: gradle assembleRelease --no-daemon
+        run: ./gradlew assembleRelease --no-daemon
       - name: Inspect APKs for embedded secret patterns
         shell: bash
         run: |
