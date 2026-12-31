@@ -10,7 +10,6 @@ services:
       - "${KC_BIND_ADDRESS:-127.0.0.1}:8081:8080"
     volumes:
       - ./keycloak/realm-pes-dev.json:/opt/keycloak/data/import/realm-pes-dev.json:ro
-      - pes-keycloak-data:/opt/keycloak/data/h2
+    tmpfs:
+      - /opt/keycloak/data/h2:uid=1000,gid=0,mode=0770
     restart: unless-stopped
-volumes:
-  pes-keycloak-data:
