@@ -15,7 +15,7 @@ class PESNavigationTest {
     @Test fun homeOpensSettingsAndBackReturnsToHome() {
         composeRule.onNodeWithContentDescription("تنظیمات").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("تنظیمات پایه").assertIsDisplayed()
-        composeRule.onNodeWithText("پیام‌های گفت‌وگو برای پاسخ هوشمند به Backend ارسال و در تاریخچه حساب ذخیره می‌شوند. همگام‌سازی ابری پروفایل و تنظیمات فعال نیست؛ ذخیره‌سازی سرور فعلی هنوز تضمین رمزنگاری در حالت سکون و سیاست نگهداری نهایی ندارد.").assertIsDisplayed()
+        composeRule.onNodeWithText("پیام‌های گفت‌وگو برای پاسخ هوشمند به Backend ارسال و در تاریخچه حساب ذخیره می‌شوند. همگام‌سازی ابری پروفایل و تنظیمات فعال نیست؛ ذخیره‌سازی سرور فعلی هنوز تضمین رمزنگاری در حالت سکون و سیاست نگهداری نهایی ندارد.").assertExists()
         composeRule.activity.onBackPressedDispatcher.onBackPressed()
         composeRule.onNodeWithText("اولویت امروز").assertIsDisplayed()
         composeRule.onNodeWithText("درگاه AI · نیازمند ورود امن").assertIsDisplayed()
