@@ -356,10 +356,11 @@ if __name__ == "__main__":
 
         class ExtractionProvider:
             name = "memory-test-provider"
+            source_id = ""
             async def complete(self, messages, model, max_tokens):
                 import json
                 return ProviderReply(json.dumps({"candidates": [
-                    {"category": "goal", "content": "Wants to become a professional programmer", "confidence": 0.91, "sensitivity": "non_sensitive", "source_message_ids": ["m1"]},
+                    {"category": "goal", "content": "Wants to become a professional programmer", "confidence": 0.91, "sensitivity": "non_sensitive", "source_message_ids": [self.source_id]},
                     {"category": "experience", "content": "Has a medical diagnosis", "confidence": 0.99, "sensitivity": "sensitive", "source_message_ids": ["m2"]},
                     {"category": "project", "content": "Unsupported source", "confidence": 0.8, "sensitivity": "non_sensitive", "source_message_ids": ["forged-id"]}
                 ]}), model)
@@ -370,11 +371,13 @@ if __name__ == "__main__":
         old_provider = main.orchestrator.registry.provider
         try:
             main.settings = replace(main.settings, provider_api_key="mock-key")
-            main.orchestrator.registry.provider = ExtractionProvider()
             from pes_ai.security import token_fingerprint
             owner = token_fingerprint("test-user-token")
             m1 = main.store.append(owner, "memory-c1", "user", "I want to become a professional programmer.")
             main.store.append(owner, "memory-c1", "assistant", "You mentioned a medical diagnosis.")
+            provider = ExtractionProvider()
+            provider.source_id = m1
+            main.orchestrator.registry.provider = provider
             response = self.client.post("/v1/memory/candidates", headers=self.headers, json={
                 "conversation_id": "memory-c1"
             })
@@ -394,10 +397,7 @@ if __name__ == "__main__":
             main.orchestrator.registry.provider = old_provider
 
     def test_memory_candidates_require_authentication(self):
-        response = self.client.post("/v1/memory/candidates", json={
-            "conversation_id": "memory-c2",
-            "messages": [{"id": "m1", "role": "user", "content": "I have a long-term goal."}]
-        })
+        response = self.client.post("/v1/memory/candidates", json={"conversation_id": "memory-c2"})
         self.assertEqual(response.status_code, 401)
 
     def test_memory_candidates_reject_duplicate_source_ids(self):
