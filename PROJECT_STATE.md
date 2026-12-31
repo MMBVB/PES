@@ -1,5 +1,7 @@
 # PES Project State
 
+**Latest CI finding (2027-01-01):** Run `53057315320` confirmed the pinned FastAPI/Starlette set still needs the AnyIO compatibility pin; the Android unit-test task also found a manifest-merger conflict between the main and debug `usesCleartextTraffic` values. AnyIO is now pinned to 4.9.0, and the debug manifest now uses the same explicit Gradle placeholder. Both fixes require a new successful CI run. Details: `docs/P3_STABILIZATION_REPORT.md`.
+
 **Latest execution update:** 2027-01-01. P3 stabilization audit is recorded in `docs/P3_STABILIZATION_REPORT.md`. The previous backend CI root cause was dependency incompatibility during test collection; compatible exact pins are now in `backend/requirements.txt`, but the corrective CI run is pending. P4 scope is confirmed from PES Master Blueprint 1.0: Memory v1. The first P4 backend candidate-extraction API is committed but not yet CI-verified; no confirmed-memory persistence or Android approval UI is complete yet. See `docs/P4_IMPLEMENTATION_REPORT.md` and ADR-022.
 
 **Snapshot:** 2026-12-31  
