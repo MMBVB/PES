@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.PES.Base" parent="android:style/Theme.Material.NoActionBar">
+    <style name="PESBase" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:statusBarColor">#111923</item>
@@ -8,5 +8,5 @@
         <item name="android:colorAccent">#9DCBC4</item>
         <item name="android:windowBackground">#111923</item>
     </style>
-    <style name="Theme.PES" parent="@style/Theme.PES.Base" />
+    <style name="Theme.PES" parent="@style/PESBase" />
 </resources>
