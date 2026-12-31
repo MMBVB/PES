@@ -8,10 +8,11 @@ from fastapi.responses import StreamingResponse, JSONResponse
 from .config import Settings
 from .orchestrator import AIOrchestrator, ModelRegistry
 from .providers import OpenAICompatibleProvider, ProviderUsage
-from .schemas import ChatRequest, ChatResponse, Usage
+from .schemas import ChatRequest, ChatResponse, Usage, MemoryExtractionRequest
 from .security import SlidingWindowLimiter, authenticate, safe_error_code, validate_provider_url
 from .storage import ConversationStore, assistant_idempotency_key
 from .oidc import OidcVerifier
+from .memory import build_extraction_messages, parse_memory_candidates
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("pes.ai")
@@ -289,3 +290,34 @@ async def delete_conversation(conversation_id: str, authorization: str | None = 
     limiter.check(owner)
     store.delete_conversation(owner, conversation_id)
     return Response(status_code=204)
+
+
+@app.post("/v1/memory/candidates")
+async def extract_memory_candidates(request: MemoryExtractionRequest, authorization: str | None = Header(default=None)):
+    """Return untrusted, source-linked memory proposals; never persist or auto-confirm them."""
+    owner = await owner_from_header(authorization)
+    limiter.check(owner)
+    source_ids = [message.id for message in request.messages]
+    if len(set(source_ids)) != len(source_ids):
+        raise HTTPException(status_code=422, detail={"code": "duplicate_source_message_id"})
+    total_chars = sum(len(message.content) for message in request.messages)
+    if total_chars > settings.max_context_chars:
+        raise HTTPException(status_code=413, detail={"code": "memory_source_too_large"})
+    extraction_request = ChatRequest(message="Extract candidate memories from the supplied transcript.", mode="companion")
+    choice = orchestrator.registry.select(extraction_request)
+    if not provider_is_configured(choice.provider):
+        raise HTTPException(status_code=503, detail={"code": "provider_not_configured"})
+    transcript = [{"id": item.id, "role": item.role, "content": item.content} for item in request.messages]
+    messages = build_extraction_messages(transcript)
+    try:
+        reply = await choice.provider.complete(messages, choice.model, min(settings.max_output_tokens, 900))
+    except Exception as exc:
+        logger.warning("memory extraction failed code=%s", safe_error_code(exc))
+        raise HTTPException(status_code=502, detail={"code": "memory_extraction_failed"})
+    candidates = parse_memory_candidates(reply.content, set(source_ids))
+    return {
+        "conversation_id": request.conversation_id,
+        "candidates": candidates,
+        "requires_user_approval": True,
+        "stored": False,
+    }

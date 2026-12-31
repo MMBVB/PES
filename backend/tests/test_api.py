@@ -348,3 +348,57 @@ if __name__ == "__main__":
             registry.model_provider_routes = old_routes
             main.settings = old_settings
             main.orchestrator.settings = old_orchestrator_settings
+
+
+    def test_memory_candidates_are_untrusted_and_require_approval(self):
+        class ExtractionProvider:
+            name = "memory-test-provider"
+            async def complete(self, messages, model, max_tokens):
+                import json
+                return ProviderReply(json.dumps({"candidates": [
+                    {"category": "goal", "content": "Wants to become a professional programmer", "confidence": 0.91, "sensitivity": "non_sensitive", "source_message_ids": ["m1"]},
+                    {"category": "experience", "content": "Has a medical diagnosis", "confidence": 0.99, "sensitivity": "sensitive", "source_message_ids": ["m2"]},
+                    {"category": "project", "content": "Unsupported source", "confidence": 0.8, "sensitivity": "non_sensitive", "source_message_ids": ["forged-id"]}
+                ]}), model)
+            async def stream(self, messages, model, max_tokens):
+                raise AssertionError("memory extraction uses complete")
+
+        old_settings = main.settings
+        old_provider = main.orchestrator.registry.provider
+        try:
+            main.settings = replace(main.settings, provider_api_key="mock-key")
+            main.orchestrator.registry.provider = ExtractionProvider()
+            response = self.client.post("/v1/memory/candidates", headers=self.headers, json={
+                "conversation_id": "memory-c1",
+                "messages": [
+                    {"id": "m1", "role": "user", "content": "I want to become a professional programmer."},
+                    {"id": "m2", "role": "assistant", "content": "You mentioned a medical diagnosis."}
+                ]
+            })
+            self.assertEqual(response.status_code, 200)
+            body = response.json()
+            self.assertEqual(len(body["candidates"]), 1)
+            self.assertEqual(body["candidates"][0]["status"], "candidate")
+            self.assertEqual(body["candidates"][0]["source_message_ids"], ["m1"])
+            self.assertTrue(body["requires_user_approval"])
+            self.assertFalse(body["stored"])
+        finally:
+            main.settings = old_settings
+            main.orchestrator.registry.provider = old_provider
+
+    def test_memory_candidates_require_authentication(self):
+        response = self.client.post("/v1/memory/candidates", json={
+            "conversation_id": "memory-c2",
+            "messages": [{"id": "m1", "role": "user", "content": "I have a long-term goal."}]
+        })
+        self.assertEqual(response.status_code, 401)
+
+    def test_memory_candidates_reject_duplicate_source_ids(self):
+        response = self.client.post("/v1/memory/candidates", headers=self.headers, json={
+            "conversation_id": "memory-c3",
+            "messages": [
+                {"id": "m1", "role": "user", "content": "first"},
+                {"id": "m1", "role": "assistant", "content": "second"}
+            ]
+        })
+        self.assertEqual(response.status_code, 422)

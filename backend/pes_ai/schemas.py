@@ -35,3 +35,16 @@ class ChatResponse(BaseModel):
     provider: str
     model: str
     usage: Usage
+
+
+class MemorySourceMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(min_length=1, max_length=80)
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=5000)
+
+
+class MemoryExtractionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    conversation_id: str = Field(min_length=1, max_length=80)
+    messages: list[MemorySourceMessage] = Field(min_length=1, max_length=40)
