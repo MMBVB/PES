@@ -31,7 +31,7 @@ This is the intended correction for the observed TestClient incompatibility. The
 
 ## 2.1 Follow-up dependency failure found in the next CI attempt
 
-The next workflow attempt installed the pinned FastAPI/Starlette/HTTPX set successfully, but collection still failed because Starlette 0.46.2 references `anyio.abc.BlockingPortal`, and AnyIO 4.15+ emits a deprecation warning at import time. CI promotes warnings to errors, so this is also a dependency compatibility issue. The fix is to pin AnyIO to 4.9.0 (a compatible version within Starlette's supported range). This pin is a proposed correction until a fresh CI run passes.
+The next workflow attempt installed the pinned FastAPI/Starlette/HTTPX set successfully, but collection still failed because Starlette 0.46.2 references `anyio.abc.BlockingPortal`, and AnyIO 4.15+ emits a deprecation warning at import time. CI promotes warnings to errors, so this is also a dependency compatibility issue. The fix committed on 2027-01-01 is to pin AnyIO to 4.9.0 (a compatible version within Starlette's supported range). The same commit also resets the in-process test limiter for each API test to avoid order-dependent rate-limit interference. A fresh workflow for this exact commit is required; run 53057315320 was built from the preceding commit and therefore still contains the AnyIO failure.
 
 ## 3. Android CI evidence
 
