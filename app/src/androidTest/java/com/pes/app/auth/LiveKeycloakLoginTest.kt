@@ -66,5 +66,22 @@ class LiveKeycloakLoginTest {
         }
         composeRule.onNodeWithText("PES_CI_E2E_OK").assertIsDisplayed()
         composeRule.onNodeWithText("متصل · gpt-4.1-mini").assertIsDisplayed()
+
+        // The CI realm uses a 60-second access-token lifetime. Wait beyond expiry
+        // so the next request must exercise AppAuth refresh-token handling.
+        Thread.sleep(65_000)
+        composeRule.onNodeWithText("پیامت را بنویس…").performTextInput("PES_CI_REFRESH_PING")
+        composeRule.onNodeWithContentDescription("ارسال پیام").performClick()
+        composeRule.waitUntil(60_000) {
+            composeRule.onAllNodesWithText("PES_CI_E2E_OK").fetchSemanticsNodes().size >= 2
+        }
+
+        // Exercise RP-initiated logout and verify the app returns to signed-out state.
+        composeRule.onNodeWithText("خروج").performClick()
+        composeRule.waitUntil(60_000) {
+            composeRule.onAllNodesWithText("ورود").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("نشست امن فعال است").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithText("ورود").assertIsDisplayed()
     }
 }

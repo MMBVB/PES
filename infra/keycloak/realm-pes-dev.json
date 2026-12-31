@@ -1,6 +1,7 @@
 {
   "realm": "pes-dev",
   "enabled": true,
+  "accessTokenLifespan": 60,
   "registrationAllowed": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
