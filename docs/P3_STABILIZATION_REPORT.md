@@ -76,3 +76,8 @@ The authoritative P4 scope was recovered from the user's Library copy of PES Mas
 ## 8. Acceptance
 
 P3 remains **not accepted** until all required CI jobs have successful conclusions and the remaining external/live checks are explicitly verified or retained as blockers. A source implementation or configured workflow is not a passing test.
+
+
+## 8. Android lint finding and correction
+
+The first full Android lint run (Actions run [53058107943](https://github.com/MMBVB/PES/actions/runs/53058107943)) found one error and 23 warnings. The blocking error was `NewApi`: `android:windowLightNavigationBar` requires API 27 while the app supports API 26. The theme was refactored into a shared base style, and the navigation-bar appearance override was moved to `values-v27/styles.xml`. This preserves API 26 support and applies the attribute only on supported devices. The correction requires a fresh lint run; warnings remain to be reviewed from the report artifact if any are actionable.
