@@ -1,22 +1,94 @@
-@echo off
-setlocal
-set APP_HOME=%~dp0
-set DIST_NAME=gradle-8.14.9-bin
-set DIST_DIR=gradle-8.14.9
-set DIST_URL=https://services.gradle.org/distributions/gradle-8.14.9-bin.zip
-set EXPECTED_SHA=a74b0d619ee5e00f660528209c00d653b176ff2bdd98f449573c5817c74cb8ff
-if not defined GRADLE_USER_HOME set GRADLE_USER_HOME=%USERPROFILE%\.gradle
-set INSTALL_DIR=%GRADLE_USER_HOME%\pes-wrapper\%DIST_NAME%
-set GRADLE_BIN=%INSTALL_DIR%\%DIST_DIR%\bin\gradle.bat
-set CHECKSUM_FILE=%INSTALL_DIR%\.distribution.sha256
-set INSTALLED_SHA=
-if exist "%CHECKSUM_FILE%" for /f %%A in ('type "%CHECKSUM_FILE%"') do set INSTALLED_SHA=%%A
-if exist "%GRADLE_BIN%" if /I "%INSTALLED_SHA%"=="%EXPECTED_SHA%" goto runGradle
-if exist "%INSTALL_DIR%" rmdir /s /q "%INSTALL_DIR%"
-mkdir "%INSTALL_DIR%"
-echo Downloading pinned Gradle distribution: %DIST_NAME%
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $u='%DIST_URL%'; $z=Join-Path '%INSTALL_DIR%' 'gradle.zip'; Invoke-WebRequest -Uri $u -OutFile $z; $actual=(Get-FileHash -Algorithm SHA256 $z).Hash.ToLowerInvariant(); if ($actual -ne '%EXPECTED_SHA%') { Remove-Item $z -Force; throw 'Gradle distribution checksum mismatch; refusing to execute it.' }; Expand-Archive -Path $z -DestinationPath '%INSTALL_DIR%' -Force; Remove-Item $z -Force; Set-Content -NoNewline -Path '%CHECKSUM_FILE%' -Value '%EXPECTED_SHA%'"
-if errorlevel 1 exit /b 1
-:runGradle
-call "%GRADLE_BIN%" -p "%APP_HOME%" %*
-exit /b %ERRORLEVEL%
+@rem
+@rem Copyright 2015 the original author or authors.
+@rem
+@rem Licensed under the Apache License, Version 2.0 (the "License");
+@rem you may not use this file except in compliance with the License.
+@rem You may obtain a copy of the License at
+@rem
+@rem      https://www.apache.org/licenses/LICENSE-2.0
+@rem
+@rem Unless required by applicable law or agreed to in writing, software
+@rem distributed under the License is distributed on an "AS IS" BASIS,
+@rem WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+@rem See the License for the specific language governing permissions and
+@rem limitations under the License.
+@rem
+@rem SPDX-License-Identifier: Apache-2.0
+@rem
+
+@if "%DEBUG%"=="" @echo off
+@rem ##########################################################################
+@rem
+@rem  Gradle startup script for Windows
+@rem
+@rem ##########################################################################
+
+@rem Set local scope for the variables with windows NT shell
+if "%OS%"=="Windows_NT" setlocal
+
+set DIRNAME=%~dp0
+if "%DIRNAME%"=="" set DIRNAME=.
+@rem This is normally unused
+set APP_BASE_NAME=%~n0
+set APP_HOME=%DIRNAME%
+
+@rem Resolve any "." and ".." in APP_HOME to make it shorter.
+for %%i in ("%APP_HOME%") do set APP_HOME=%%~fi
+
+@rem Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
+set DEFAULT_JVM_OPTS=-Dfile.encoding=UTF-8 "-Xmx64m" "-Xms64m"
+
+@rem Find java.exe
+if defined JAVA_HOME goto findJavaFromJavaHome
+
+set JAVA_EXE=java.exe
+%JAVA_EXE% -version >NUL 2>&1
+if %ERRORLEVEL% equ 0 goto execute
+
+echo. 1>&2
+echo ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH. 1>&2
+echo. 1>&2
+echo Please set the JAVA_HOME variable in your environment to match the 1>&2
+echo location of your Java installation. 1>&2
+
+goto fail
+
+:findJavaFromJavaHome
+set JAVA_HOME=%JAVA_HOME:"=%
+set JAVA_EXE=%JAVA_HOME%/bin/java.exe
+
+if exist "%JAVA_EXE%" goto execute
+
+echo. 1>&2
+echo ERROR: JAVA_HOME is set to an invalid directory: %JAVA_HOME% 1>&2
+echo. 1>&2
+echo Please set the JAVA_HOME variable in your environment to match the 1>&2
+echo location of your Java installation. 1>&2
+
+goto fail
+
+:execute
+@rem Setup the command line
+
+set CLASSPATH=
+
+
+@rem Execute Gradle
+"%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -classpath "%CLASSPATH%" -jar "%APP_HOME%\gradle\wrapper\gradle-wrapper.jar" %*
+
+:end
+@rem End local scope for the variables with windows NT shell
+if %ERRORLEVEL% equ 0 goto mainEnd
+
+:fail
+rem Set variable GRADLE_EXIT_CONSOLE if you need the _script_ return code instead of
+rem the _cmd.exe /c_ return code!
+set EXIT_CODE=%ERRORLEVEL%
+if %EXIT_CODE% equ 0 set EXIT_CODE=1
+if not ""=="%GRADLE_EXIT_CONSOLE%" exit %EXIT_CODE%
+exit /b %EXIT_CODE%
+
+:mainEnd
+if "%OS%"=="Windows_NT" endlocal
+
+:omega
