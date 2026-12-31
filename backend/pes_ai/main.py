@@ -49,6 +49,12 @@ def _build_provider_registry() -> dict[str, OpenAICompatibleProvider]:
     return providers
 
 provider_registry = _build_provider_registry()
+if __import__("os").getenv("PES_TEST_FAKE_PROVIDER", "").strip().lower() == "true":
+    if settings.environment != "test":
+        raise RuntimeError("PES_TEST_FAKE_PROVIDER is permitted only when PES_ENV=test")
+    from .testing import DeterministicTestProvider
+    provider = DeterministicTestProvider()
+    provider_registry[provider.name] = provider
 store = ConversationStore(settings.database_path)
 orchestrator = AIOrchestrator(settings, ModelRegistry(provider, settings.default_model,
     settings.allowed_models or (settings.default_model,), settings.mode_routes or {},
@@ -60,6 +66,8 @@ oidc_verifier = OidcVerifier(settings.oidc_issuer, settings.oidc_audience, setti
 
 def provider_is_configured(selected_provider) -> bool:
     """Check the selected provider's backend-only credential, not just the primary key."""
+    if getattr(selected_provider, "test_only", False):
+        return settings.environment == "test" and __import__("os").getenv("PES_TEST_FAKE_PROVIDER", "").strip().lower() == "true"
     if selected_provider is orchestrator.registry.provider:
         return bool(settings.provider_api_key)
     return bool(getattr(selected_provider, "api_key", None))
