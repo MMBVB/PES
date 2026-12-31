@@ -18,6 +18,7 @@ from pes_ai.security import token_fingerprint, SlidingWindowLimiter
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
+        main.limiter = SlidingWindowLimiter(main.settings.rate_limit_per_minute)
         self.client = TestClient(main.app)
         self.headers = {"Authorization": "Bearer test-user-token"}
 

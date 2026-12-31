@@ -29,6 +29,10 @@ The current `backend/requirements.txt` pins a compatible set:
 
 This is the intended correction for the observed TestClient incompatibility. The corrective commit's workflow run was cancelled before it could provide a result, and the latest run for the audited commit had not started jobs at the time of this audit. Therefore this correction is **not yet CI-verified**.
 
+## 2.1 Follow-up dependency failure found in the next CI attempt
+
+The next workflow attempt installed the pinned FastAPI/Starlette/HTTPX set successfully, but collection still failed because Starlette 0.46.2 references `anyio.abc.BlockingPortal`, and AnyIO 4.15+ emits a deprecation warning at import time. CI promotes warnings to errors, so this is also a dependency compatibility issue. The fix is to pin AnyIO to 4.9.0 (a compatible version within Starlette's supported range). This pin is a proposed correction until a fresh CI run passes.
+
 ## 3. Android CI evidence
 
 Actions run [53055891598](https://github.com/MMBVB/PES/actions/runs/53055891598), commit `69c5cbfe6521493ed6d8ff9e5b2dee2a4595f3f4`:
