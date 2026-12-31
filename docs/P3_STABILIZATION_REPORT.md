@@ -1,0 +1,70 @@
+# P3 Stabilization Report
+
+**Audit date:** 2027-01-01  
+**Audited branch:** `main`  
+**Audited commit:** `5f5aab49e049f6fda1fd8b5277ea3c23bfab6366`  
+**Status:** Source audit in progress; P3 is not accepted as fully stabilized.
+
+## 1. Backend CI failure: observed root cause
+
+The failed Backend job in Actions run [53055891598](https://github.com/MMBVB/PES/actions/runs/53055891598) failed during test collection, before executing the test suite.
+
+The log shows that pip installed FastAPI 0.170.9, Starlette 1.11.2 and HTTPX 0.29.0 from the then-unbounded dependency declarations. Starlette's TestClient attempted to import `httpx2`, which was not installed, and emitted a deprecation warning. Because CI uses `-W error`, collection terminated with:
+
+- `ModuleNotFoundError: No module named 'httpx2'`
+- `StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated`
+
+This is a dependency-resolution/compatibility failure, not a failing PES business-logic assertion.
+
+## 2. Current source correction
+
+The current `backend/requirements.txt` pins a compatible set:
+
+- FastAPI 0.115.14
+- Starlette 0.46.2
+- HTTPX 0.28.1
+- Pydantic 2.11.7
+- Uvicorn 0.34.3
+- PyJWT 2.10.1
+
+This is the intended correction for the observed TestClient incompatibility. The corrective commit's workflow run was cancelled before it could provide a result, and the latest run for the audited commit had not started jobs at the time of this audit. Therefore this correction is **not yet CI-verified**.
+
+## 3. Android CI evidence
+
+Actions run [53055891598](https://github.com/MMBVB/PES/actions/runs/53055891598), commit `69c5cbfe6521493ed6d8ff9e5b2dee2a4595f3f4`:
+
+- Android compile/unit-test/debug APK/release APK job: success.
+- Keycloak discovery/JWKS smoke job: success.
+- Emulator job: remained in progress at the last available observation; no successful conclusion or test report was available.
+- Backend job: failed as described above.
+
+The successful Android job is evidence for that commit only. It does not establish emulator execution, device UX acceptance, production signing, or successful build of later commits.
+
+## 4. Source-level security and architecture findings
+
+- Android uses AppAuth Authorization Code + PKCE as a public client; no client secret is configured in the app.
+- Auth state is encrypted with AES-GCM using AndroidKeyStore-backed key material.
+- Backend OIDC verification validates issuer, audience and signature using JWKS; production requires HTTPS configuration.
+- Provider API credentials are backend environment values and are not intended for APK inclusion.
+- Backend conversation storage and rate limiting remain single-instance SQLite/in-process implementations. They are not production multi-instance infrastructure.
+- Profile and settings DataStore values are not encrypted; current fields are non-sensitive display preferences/profile text. Do not store memory or sensitive conversation content there.
+- No live production provider, deployed HTTPS gateway, production IdP, or VPN-free Iranian network has been verified.
+
+## 5. Gradle wrapper finding
+
+The repository has a pinned Gradle 8.14.9 distribution URL and SHA-256, but `gradle/wrapper/gradle-wrapper.jar` is absent. The tracked `gradlew` scripts are custom checksum-verifying bootstrap scripts, not the standard Gradle Wrapper. This must not be described as a standard wrapper until the official wrapper JAR is generated and verified.
+
+## 6. Required remaining stabilization work
+
+1. Obtain a fresh successful Backend CI run using the pinned dependencies and warnings-as-errors.
+2. Confirm Docker Compose validation and backend image build after backend tests pass.
+3. Diagnose and complete the emulator instrumentation job; capture its test report and logs.
+4. Verify AppAuth login/redirect/token exchange and backend OIDC validation in the emulator job; separately add/execute refresh, logout and expired-session tests.
+5. Verify standard Gradle Wrapper JAR and checksum, or clearly retain the custom bootstrap limitation.
+6. Review APK contents and signing configuration; a CI release variant without a production signing key is not a publishable production APK.
+7. Perform a real provider request only when an authorized credential and endpoint are configured.
+8. Test ordinary Iranian mobile and fixed internet paths without VPN before making an Iran-accessibility claim.
+
+## 7. Acceptance
+
+P3 remains **not accepted** until all required CI jobs have successful conclusions and the remaining external/live checks are explicitly verified or retained as blockers. A source implementation or configured workflow is not a passing test.
