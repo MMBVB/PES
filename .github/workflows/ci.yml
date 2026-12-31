@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pes-ci-${{ github.ref }}
+  group: pes-ci-${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -79,6 +79,7 @@ jobs:
   android-instrumentation:
     name: Android emulator instrumentation tests
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     needs: android
     steps:
       - name: Checkout
@@ -151,6 +152,7 @@ jobs:
           print('PES backend is ready with isolated deterministic CI provider')
           PY
       - name: Run emulator tests against live Keycloak and PES backend
+        timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
