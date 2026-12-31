@@ -1,9 +1,11 @@
+import atexit
 import os
 import tempfile
 import unittest
 from dataclasses import replace
 
 _TMP = tempfile.TemporaryDirectory()
+atexit.register(_TMP.cleanup)
 os.environ["PES_DATABASE_PATH"] = os.path.join(_TMP.name, "api.sqlite3")
 os.environ["PES_API_TOKENS"] = "test-user-token"
 os.environ["PES_PROVIDER_API_KEY"] = ""
