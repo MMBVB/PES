@@ -43,6 +43,7 @@ jobs:
   android:
     name: Android compile, unit tests and release packaging
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -63,10 +64,32 @@ jobs:
         run: gradle --version && sdkmanager --list_installed
       - name: Run Android unit tests
         run: gradle testDebugUnitTest --no-daemon
+      - name: Run Android lint
+        run: gradle lint --no-daemon
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
       - name: Build release APK
         run: gradle assembleRelease --no-daemon
+      - name: Inspect APKs for embedded secret patterns
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk)
+          test "${#apks[@]}" -ge 2
+          for apk in "${apks[@]}"; do
+            while IFS= read -r entry; do
+              case "$entry" in
+                classes*.dex|resources.arsc|assets/*)
+                  if unzip -p "$apk" "$entry" | strings | grep -Eiq 'sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|PES_PROVIDER_API_KEY[[:space:]]*=[[:space:]]*[^[:space:]]+|client_secret[[:space:]]*[=:][[:space:]]*[^[:space:]]+'; then
+                    echo "::error::Potential embedded credential pattern in $apk ($entry)"
+                    exit 1
+                  fi
+                  ;;
+              esac
+            done < <(unzip -Z1 "$apk")
+          done
+          echo "No common embedded credential patterns found in APK DEX/resources/assets."
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
