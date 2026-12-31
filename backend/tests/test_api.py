@@ -371,20 +371,24 @@ if __name__ == "__main__":
         try:
             main.settings = replace(main.settings, provider_api_key="mock-key")
             main.orchestrator.registry.provider = ExtractionProvider()
+            from pes_ai.security import token_fingerprint
+            owner = token_fingerprint("test-user-token")
+            m1 = main.store.append(owner, "memory-c1", "user", "I want to become a professional programmer.")
+            main.store.append(owner, "memory-c1", "assistant", "You mentioned a medical diagnosis.")
             response = self.client.post("/v1/memory/candidates", headers=self.headers, json={
-                "conversation_id": "memory-c1",
-                "messages": [
-                    {"id": "m1", "role": "user", "content": "I want to become a professional programmer."},
-                    {"id": "m2", "role": "assistant", "content": "You mentioned a medical diagnosis."}
-                ]
+                "conversation_id": "memory-c1"
             })
             self.assertEqual(response.status_code, 200)
             body = response.json()
             self.assertEqual(len(body["candidates"]), 1)
             self.assertEqual(body["candidates"][0]["status"], "candidate")
-            self.assertEqual(body["candidates"][0]["source_message_ids"], ["m1"])
+            self.assertEqual(body["candidates"][0]["source_message_ids"], [m1])
             self.assertTrue(body["requires_user_approval"])
             self.assertFalse(body["stored"])
+            forged = self.client.post("/v1/memory/candidates", headers=self.headers, json={
+                "conversation_id": "memory-c1", "source_message_ids": ["forged-source"]
+            })
+            self.assertEqual(forged.status_code, 404)
         finally:
             main.settings = old_settings
             main.orchestrator.registry.provider = old_provider
@@ -397,11 +401,11 @@ if __name__ == "__main__":
         self.assertEqual(response.status_code, 401)
 
     def test_memory_candidates_reject_duplicate_source_ids(self):
+        from pes_ai.security import token_fingerprint
+        owner = token_fingerprint("test-user-token")
+        main.store.append(owner, "memory-c3", "user", "first")
+        source_id = main.store.history(owner, "memory-c3")[0]["id"]
         response = self.client.post("/v1/memory/candidates", headers=self.headers, json={
-            "conversation_id": "memory-c3",
-            "messages": [
-                {"id": "m1", "role": "user", "content": "first"},
-                {"id": "m1", "role": "assistant", "content": "second"}
-            ]
+            "conversation_id": "memory-c3", "source_message_ids": [source_id, source_id]
         })
         self.assertEqual(response.status_code, 422)

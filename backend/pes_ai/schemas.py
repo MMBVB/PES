@@ -47,4 +47,4 @@ class MemorySourceMessage(BaseModel):
 class MemoryExtractionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     conversation_id: str = Field(min_length=1, max_length=80)
-    messages: list[MemorySourceMessage] = Field(min_length=1, max_length=40)
+    source_message_ids: list[str] = Field(default_factory=list, max_length=40)

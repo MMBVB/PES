@@ -33,6 +33,7 @@ A provider API key is required only for actual AI responses. Never put it in And
 - `POST /v1/chat/stream`: authenticated SSE (`delta`, `done`, `error`). EOF without the provider `[DONE]` marker is an error and is not stored as a completed assistant response. When supported by the provider, stream usage is captured and persisted; costs are estimates based on configured per-model prices. Set `PES_STREAM_USAGE_ENABLED=false` for compatible providers that reject `stream_options.include_usage`.
 - `GET /v1/conversations/{id}/messages`: owner-scoped history.
 - `DELETE /v1/conversations/{id}`: owner-scoped deletion.
+- `POST /v1/memory/candidates`: proposes source-linked candidates from stored owner-scoped history; no persistence or confirmation occurs on the backend.
 - `GET /health`: basic health status; no credentials are returned.
 
 Android sends a client-generated `client_message_id` for idempotent retries. The backend deduplicates user turns, removes the matching prior turn from retry context, and replays completed assistant responses for duplicate completed requests. Reusing an ID with different content is rejected. Streaming requests acquire an atomic SQLite lease before provider invocation; concurrent duplicates receive HTTP 409, failed streams release the lease for retry, completed requests retain a completed claim, and abandoned leases expire after 120 seconds.
