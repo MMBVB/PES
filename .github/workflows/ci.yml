@@ -66,6 +66,15 @@ jobs:
         run: gradle testDebugUnitTest --no-daemon
       - name: Run Android lint
         run: gradle lint --no-daemon
+      - name: Upload Android lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pes-android-lint-reports
+          if-no-files-found: warn
+          path: |
+            **/build/reports/lint-results-*.html
+            **/build/reports/lint-results-*.xml
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
       - name: Build release APK
