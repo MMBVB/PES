@@ -55,5 +55,14 @@ class LiveKeycloakLoginTest {
             composeRule.onAllNodesWithText("نشست امن فعال است").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("نشست امن فعال است").assertIsDisplayed()
+
+        // Exercise the full Android -> OIDC access token -> PES API -> streaming AI path.
+        composeRule.onNodeWithText("پیامت را بنویس…").performTextInput("PES_CI_E2E_PING")
+        composeRule.onNodeWithContentDescription("ارسال پیام").performClick()
+        composeRule.waitUntil(60_000) {
+            composeRule.onAllNodesWithText("PES_CI_E2E_OK").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("PES_CI_E2E_OK").assertIsDisplayed()
+        composeRule.onNodeWithText("متصل · gpt-4.1-mini").assertIsDisplayed()
     }
 }
