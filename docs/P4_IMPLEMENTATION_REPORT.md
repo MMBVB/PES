@@ -52,6 +52,7 @@ The Master Blueprint requires a memory item to carry at least an ID, type, conte
 
 - Added authenticated `POST /v1/memory/candidates` to the backend. It accepts a bounded, source-ID-labelled transcript and asks the configured provider for structured candidate proposals.
 - The endpoint does not persist or confirm memories. It returns `requires_user_approval=true` and `stored=false`.
+- Provenance is resolved from the authenticated owner's stored conversation history on the backend. The client can select message IDs but cannot submit arbitrary transcript content or forge source records; unknown/foreign source IDs are rejected.
 - Added strict Pydantic input validation, source-ID validation, duplicate source rejection, a bounded prompt, strict output schema validation, deduplication, and default-deny filtering for sensitive/credential-like candidates.
 - Added parser unit tests and API tests for approval gating, authentication and duplicate source IDs.
 - Commit: `056375a4685fbea25af1c486371378241edf523b`.
