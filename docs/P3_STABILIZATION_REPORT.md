@@ -54,9 +54,9 @@ The successful Android job is evidence for that commit only. It does not establi
 - Profile and settings DataStore values are not encrypted; current fields are non-sensitive display preferences/profile text. Do not store memory or sensitive conversation content there.
 - No live production provider, deployed HTTPS gateway, production IdP, or VPN-free Iranian network has been verified.
 
-## 5. Gradle wrapper finding
+## 5. Gradle wrapper finding and correction
 
-The repository has a pinned Gradle 8.14.9 distribution URL and SHA-256, but `gradle/wrapper/gradle-wrapper.jar` is absent. The tracked `gradlew` scripts are custom checksum-verifying bootstrap scripts, not the standard Gradle Wrapper. This must not be described as a standard wrapper until the official wrapper JAR is generated and verified.
+At audit start, `gradle/wrapper/gradle-wrapper.jar` was absent and the tracked scripts were custom bootstrap scripts. This was corrected in commit `760cd6b88bd0fa172d65ff3d1e1690fd4a8d9b54`: the official Gradle 8.14.9 wrapper JAR and scripts were restored from the upstream Gradle v8.14.9 source. The existing `gradle-wrapper.properties` pins the Gradle 8.14.9 distribution and its SHA-256. CI now invokes `./gradlew` for Android verification. The wrapper's first CI execution and JAR SHA-256 output remain to be verified.
 
 ## 6. Required remaining stabilization work
 
