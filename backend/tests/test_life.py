@@ -103,6 +103,31 @@ class LifeStoreTests(unittest.TestCase):
         self.assertEqual(len(page), 2)
         self.assertEqual(len(self.store.list("alice", "habit", limit=2, offset=4)), 1)
 
+    def test_parent_deletion_is_blocked_while_children_exist(self):
+        self.create_area()
+        self.store.save("alice", "goal", {"area_id": "area-1", "title": "Goal"}, "goal-1")
+        self.store.save("alice", "task", {"goal_id": "goal-1", "title": "Task"}, "task-1")
+        with self.assertRaisesRegex(LifeRecordError, "area_is_in_use"):
+            self.store.delete("alice", "area", "area-1")
+        with self.assertRaisesRegex(LifeRecordError, "goal_is_in_use"):
+            self.store.delete("alice", "goal", "goal-1")
+        self.assertTrue(self.store.delete("alice", "task", "task-1"))
+        self.assertTrue(self.store.delete("alice", "goal", "goal-1"))
+        self.assertTrue(self.store.delete("alice", "area", "area-1"))
+
+    def test_deleting_habit_cascades_only_its_checkins(self):
+        self.store.save("alice", "habit", {"title": "Walk", "active_from": "2027-01-01"}, "habit-1")
+        self.store.save("alice", "habit", {"title": "Read", "active_from": "2027-01-01"}, "habit-2")
+        self.store.save("alice", "check_in", {
+            "habit_id": "habit-1", "date": "2027-01-01", "value": "COMPLETED"
+        }, "check-1")
+        self.store.save("alice", "check_in", {
+            "habit_id": "habit-2", "date": "2027-01-01", "value": "COMPLETED"
+        }, "check-2")
+        self.assertTrue(self.store.delete("alice", "habit", "habit-1"))
+        self.assertIsNone(self.store.get("alice", "check_in", "check-1"))
+        self.assertIsNotNone(self.store.get("alice", "check_in", "check-2"))
+
 
 if __name__ == "__main__":
     unittest.main()
