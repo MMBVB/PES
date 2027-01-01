@@ -25,19 +25,25 @@ class LifeStore:
         with self._connect() as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS life_records (
-                    id TEXT PRIMARY KEY,
-                    owner TEXT NOT NULL,
-                    kind TEXT NOT NULL,
-                    payload TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL,
-                    UNIQUE(owner, kind, id)
+                    id TEXT NOT NULL, owner TEXT NOT NULL, kind TEXT NOT NULL,
+                    payload TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                    PRIMARY KEY(owner, kind, id)
                 )
             """)
-            db.execute("CREATE INDEX IF NOT EXISTS idx_life_owner_kind_updated "
-                       "ON life_records(owner, kind, updated_at DESC)")
-            db.execute("CREATE INDEX IF NOT EXISTS idx_life_owner_kind_id "
-                       "ON life_records(owner, kind, id)")
+            # Migrate the early P5 prototype's globally unique ID primary key.
+            info = db.execute("PRAGMA table_info(life_records)").fetchall()
+            primary_key = [row["name"] for row in sorted(info, key=lambda row: row["pk"]) if row["pk"]]
+            if primary_key != ["owner", "kind", "id"]:
+                db.execute("ALTER TABLE life_records RENAME TO life_records_legacy")
+                db.execute("""CREATE TABLE life_records (
+                    id TEXT NOT NULL, owner TEXT NOT NULL, kind TEXT NOT NULL,
+                    payload TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                    PRIMARY KEY(owner, kind, id))""")
+                db.execute("""INSERT OR REPLACE INTO life_records(id, owner, kind, payload, created_at, updated_at)
+                    SELECT id, owner, kind, payload, created_at, updated_at FROM life_records_legacy""")
+                db.execute("DROP TABLE life_records_legacy")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_life_owner_kind_updated ON life_records(owner, kind, updated_at DESC)")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_life_owner_kind_id ON life_records(owner, kind, id)")
 
     @contextmanager
     def _connect(self):
