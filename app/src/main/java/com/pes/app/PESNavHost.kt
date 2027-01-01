@@ -96,8 +96,13 @@ fun PESNavHost(
     ))
     val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
     val authSignedIn by authManager.signedIn.collectAsStateWithLifecycle()
-    LaunchedEffect(authSignedIn) {
-        if (authSignedIn) chatViewModel.loadHistory() else chatViewModel.forgetConversationLocally()
+    LaunchedEffect(authSignedIn, memoryStorageKey) {
+        if (authSignedIn && !memoryStorageKey.isNullOrBlank()) {
+            chatViewModel.bindAccount(memoryStorageKey!!)
+            chatViewModel.loadHistory()
+        } else if (!authSignedIn) {
+            chatViewModel.forgetConversationLocally()
+        }
     }
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route ?: PESRoutes.HOME
