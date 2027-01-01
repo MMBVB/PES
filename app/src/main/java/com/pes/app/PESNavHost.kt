@@ -42,6 +42,7 @@ import com.pes.feature.home.HomeScreen
 import com.pes.feature.home.HomeViewModel
 import com.pes.feature.life.LifeScreen
 import com.pes.feature.life.ProgressScreen
+import com.pes.feature.life.data.HttpLifeRepository
 import com.pes.feature.profile.ProfileScreen
 import com.pes.feature.profile.ProfileViewModel
 import com.pes.feature.profile.data.ProfileRepository
@@ -96,6 +97,15 @@ fun PESNavHost(
     ))
     val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
     val authSignedIn by authManager.signedIn.collectAsStateWithLifecycle()
+    val lifeRepository = androidx.compose.runtime.remember(authManager) {
+        com.pes.app.BuildConfig.PES_BACKEND_BASE_URL.takeIf { it.isNotBlank() }?.let { baseUrl ->
+            HttpLifeRepository(
+                baseUrl = baseUrl,
+                tokenProvider = { authManager.tokenProvider.getAccessToken() },
+                allowLocalHttp = com.pes.app.BuildConfig.PES_ALLOW_HTTP_DEV
+            )
+        }
+    }
     LaunchedEffect(authSignedIn, memoryStorageKey) {
         if (authSignedIn && !memoryStorageKey.isNullOrBlank()) {
             chatViewModel.bindAccount(memoryStorageKey!!)
@@ -163,8 +173,8 @@ fun PESNavHost(
                     )
                 }
             }
-            composable(PESRoutes.LIFE) { LifeScreen() }
-            composable(PESRoutes.PROGRESS) { ProgressScreen() }
+            composable(PESRoutes.LIFE) { LifeScreen(lifeRepository, authSignedIn) { authManager.login(false) } }
+            composable(PESRoutes.PROGRESS) { ProgressScreen(lifeRepository, authSignedIn) }
             composable(PESRoutes.PROFILE) {
                 ProfileScreen(profileState, profileViewModel::updateName, profileViewModel::updateAbout, profileViewModel::save, { navController.popBackStack() })
             }
