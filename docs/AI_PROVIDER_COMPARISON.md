@@ -18,6 +18,10 @@ Only providers in class A, B, or E may be considered for a zero-cost implementat
 | Hugging Face Inference Providers | C for Free accounts | Current official pricing docs state Free users have no monthly inference credits and must purchase credits or upgrade; paid tiers include credits. | Regional and billing suitability not established. | Exclude from zero-cost runtime. |
 | Local on-device open-weight model | E | No provider inference bill, API key, or network dependency once model/runtime is installed. Device storage, RAM, thermal and battery costs remain. | Best route for reliable offline availability, including Iran, once a compatible Android runtime/model is proven on target devices. | Strategic zero-cost fallback and long-term candidate; not yet implemented or benchmarked in PES. |
 
+## Runtime enforcement in PES
+
+The backend now defaults to a closed model policy outside isolated test mode: a configured API key alone is insufficient. Every production/development model must be explicitly listed in PES_FREE_MODELS, and that list must be a subset of PES_ALLOWED_MODELS. The models endpoint hides non-allow-listed models; chat and memory extraction return a configuration error before making an upstream request when a model is not approved. Provider routing remains explicit and there is no automatic paid fallback. The free-model list is intentionally empty in the checked-in environment template.
+
 ## Important controls for any future cloud candidate
 
 1. Never route to a paid model implicitly. The model ID, endpoint and provider must be explicitly allow-listed.
