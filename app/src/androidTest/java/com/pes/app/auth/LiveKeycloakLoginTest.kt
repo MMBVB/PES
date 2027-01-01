@@ -88,25 +88,35 @@ class LiveKeycloakLoginTest {
         assertNotNull("Keycloak sign-in button did not appear; visible UI: ${visibleUi()}", submit)
         submit!!.click()
 
-        composeRule.waitUntil(60_000) {
-            composeRule.onAllNodesWithText("نشست امن فعال است").fetchSemanticsNodes().isNotEmpty()
-        }
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val authenticatedUiReturned = device.wait(
+            Until.hasObject(By.text("نشست امن فعال است")),
+            TimeUnit.SECONDS.toMillis(60)
+        )
+        assertTrue("Authenticated app UI did not return from Keycloak. Browser UI: ${visibleUi()}", authenticatedUiReturned)
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("نشست امن فعال است").assertIsDisplayed()
 
-        composeRule.onNodeWithText("پیامت را بنوی…").performTextInput("PES_CI_E2E_PING")
+        composeRule.onNodeWithText("پیامت را بنویس…").performTextInput("PES_CI_E2E_PING")
         composeRule.onNodeWithContentDescription("ارسال پیام").performClick()
-        composeRule.waitUntil(60_000) {
-            composeRule.onAllNodesWithText("PES_CI_E2E_OK").fetchSemanticsNodes().isNotEmpty()
-        }
+        val firstReplyReturned = device.wait(
+            Until.hasObject(By.text("PES_CI_E2E_OK")),
+            TimeUnit.SECONDS.toMillis(60)
+        )
+        assertTrue("PES backend reply did not appear. Browser UI: ${visibleUi()}", firstReplyReturned)
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("PES_CI_E2E_OK").assertIsDisplayed()
         composeRule.onNodeWithText("متصل · gpt-4.1-mini").assertIsDisplayed()
 
         Thread.sleep(65_000)
         composeRule.onNodeWithText("پیامت را بنوی…").performTextInput("PES_CI_REFRESH_PING")
         composeRule.onNodeWithContentDescription("ارسال پیام").performClick()
-        composeRule.waitUntil(60_000) {
-            composeRule.onAllNodesWithText("PES_CI_E2E_OK").fetchSemanticsNodes().size >= 2
-        }
+        val refreshedReplyCount = device.wait(
+            Until.findObjects(By.text("PES_CI_E2E_OK")),
+            TimeUnit.SECONDS.toMillis(60)
+        )?.size ?: 0
+        assertTrue("Second response after token refresh did not appear. Browser UI: ${visibleUi()}", refreshedReplyCount >= 2)
+        composeRule.waitForIdle()
 
         composeRule.onNodeWithText("خروج").performClick()
         composeRule.waitUntil(60_000) {

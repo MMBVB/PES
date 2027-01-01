@@ -127,11 +127,16 @@ fun ChatScreen(
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Text(if (isUser) "تو" else "PES · ${message.status.name}", color = if (isUser) PESColors.SoftTeal else PESColors.WarmSand, style = MaterialTheme.typography.labelSmall)
-                            message.parts.forEach { part ->
-                                when (part) {
-                                    is ChatMessagePart.Text -> Text(part.value, color = PESColors.SoftWhite, style = MaterialTheme.typography.bodyMedium)
-                                    is ChatMessagePart.Notice -> Text(part.value, color = PESColors.WarmSand, style = MaterialTheme.typography.bodySmall)
-                                    is ChatMessagePart.Code -> Text(part.value, color = PESColors.SoftTeal, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr))
+                            // User messages are plain text before any assistant stream arrives.
+                            if (message.parts.isEmpty() && message.text.isNotBlank()) {
+                                Text(message.text, color = PESColors.SoftWhite, style = MaterialTheme.typography.bodyMedium)
+                            } else {
+                                message.parts.forEach { part ->
+                                    when (part) {
+                                        is ChatMessagePart.Text -> Text(part.value, color = PESColors.SoftWhite, style = MaterialTheme.typography.bodyMedium)
+                                        is ChatMessagePart.Notice -> Text(part.value, color = PESColors.WarmSand, style = MaterialTheme.typography.bodySmall)
+                                        is ChatMessagePart.Code -> Text(part.value, color = PESColors.SoftTeal, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr))
+                                    }
                                 }
                             }
                             if (!isUser && (message.inputTokens != null || message.outputTokens != null)) {

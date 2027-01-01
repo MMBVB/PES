@@ -91,7 +91,7 @@ fun LifeScreen(repository: LifeRepository?, signedIn: Boolean, onLogin: () -> Un
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("زندگی من", color = PESColors.SoftWhite, style = MaterialTheme.typography.headlineMedium)
+            Text("حوزه‌های زندگی", color = PESColors.SoftWhite, style = MaterialTheme.typography.headlineMedium)
             Text("وظایف واقعی‌ات را ثبت کن، انجام بده و روندت را دنبال کن.", color = PESColors.TextSecondary, style = MaterialTheme.typography.bodyMedium)
         }
 

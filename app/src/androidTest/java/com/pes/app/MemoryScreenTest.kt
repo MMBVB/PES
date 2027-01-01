@@ -88,8 +88,13 @@ class MemoryScreenTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("ذخیره").performClick()
         composeRule.waitUntil(30_000) {
-            runBlocking { store.confirmedMemories().any { it.content == "Build useful software" } }
+            runBlocking { store.confirmedMemories().any { it.content == "Build useful software" } } ||
+                composeRule.onAllNodesWithText("خطا:", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
+        val editedMemoryPersisted = runBlocking {
+            store.confirmedMemories().any { it.content == "Build useful software" }
+        }
+        assertTrue("Memory edit did not persist; the UI surfaced an error or the save action did not complete.", editedMemoryPersisted)
 
         composeRule.onNodeWithText("حذف").performClick()
         composeRule.onNodeWithText("حذف حافظه؟").assertExists()
