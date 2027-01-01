@@ -3,6 +3,7 @@ package com.pes.feature.chat
 import com.pes.core.memory.MemoryCategory
 import com.pes.core.memory.MemoryItem
 import com.pes.core.memory.MemoryStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -76,15 +77,24 @@ class HttpMemoryCandidateExtractor(
                         else -> return@mapNotNull null
                     }
                     val sources = item.optJSONArray("source_message_ids") ?: return@mapNotNull null
-                    val sourceIds = (0 until sources.length()).mapNotNull(sources::optString)
-                    if (sourceIds.isEmpty()) return@mapNotNull null
+                    val sourceIds = (0 until sources.length()).mapNotNull { sourceIndex ->
+                        sources.optString(sourceIndex).takeIf(String::isNotBlank)
+                    }.distinct()
+                    if (sourceIds.isEmpty() || sourceIds.size > 8) return@mapNotNull null
+                    if (sourceMessageIds.isNotEmpty() && sourceIds.any { it !in sourceMessageIds }) {
+                        return@mapNotNull null
+                    }
+                    val content = item.optString("content").trim()
+                    if (content.length !in 3..500) return@mapNotNull null
+                    val confidence = confidence
+                        .takeIf { it.isFinite() && it in 0.0..1.0 } ?: return@mapNotNull null
                     val createdAt = runCatching { Instant.parse(item.optString("created_at")).toEpochMilli() }
                         .getOrDefault(System.currentTimeMillis())
                     MemoryItem(
                         id = item.optString("id").takeIf(String::isNotBlank)
                             ?: java.util.UUID.randomUUID().toString(),
                         category = category,
-                        content = item.optString("content"),
+                        content = content,
                         status = MemoryStatus.CANDIDATE,
                         createdAtEpochMs = createdAt,
                         sourceConversationId = conversationId,
@@ -96,5 +106,7 @@ class HttpMemoryCandidateExtractor(
                 connection.disconnect()
             }
         }
+    }.onFailure { failure ->
+        if (failure is CancellationException) throw failure
     }
 }
