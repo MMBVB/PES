@@ -22,15 +22,24 @@ class ChatViewModelTest {
         var lastConversation: String? = null
         var lastMessage: String? = null
         var lastMode: String? = null
+        var lastMemoryContext: List<String> = emptyList()
         val clientMessageIds = mutableListOf<String?>()
         var historyItems: List<BackendMessage> = emptyList()
-        override fun stream(message: String, conversationId: String?, mode: String, clientMessageId: String?) = flow {
-            lastMessage = message; lastConversation = conversationId; lastMode = mode
+        override fun stream(message: String, conversationId: String?, mode: String, clientMessageId: String?, memoryContext: List<String>) = flow {
+            lastMessage = message; lastConversation = conversationId; lastMode = mode; lastMemoryContext = memoryContext
             clientMessageIds += clientMessageId
             events().forEach { emit(it) }
         }
         override suspend fun history(conversationId: String) = Result.success(historyItems)
         override suspend fun deleteConversation(conversationId: String) = Result.success(Unit)
+    }
+
+    @Test fun approvedMemoryContextIsPassedToBackend() = runTest(dispatcher) {
+        val backend = FakeBackend { listOf(ChatBackendEvent.Completed("c", "m")) }
+        val provider = MemoryContextProvider { listOf("Prefers concise Persian explanations") }
+        val vm = ChatViewModel(backend, memoryContextProvider = provider)
+        vm.updateDraft("توضیح بده"); vm.sendMessage(); advanceUntilIdle()
+        assertEquals(listOf("Prefers concise Persian explanations"), backend.lastMemoryContext)
     }
 
     @Test fun streamsRealDeltasAndPreservesConversationId() = runTest(dispatcher) {
