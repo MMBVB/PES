@@ -29,6 +29,7 @@ import com.pes.core.memory.MemoryItem
 import com.pes.core.memory.MemoryStatus
 import com.pes.feature.chat.MemoryCandidateExtractor
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.content.Intent
@@ -53,7 +54,7 @@ fun MemoryScreen(
     suspend fun refresh() { memoryItems = withContext(Dispatchers.IO) { store.list() } }
     LaunchedEffect(store) {
         loading = true
-        try { refresh() } catch (failure: Exception) {
+        try { refresh() } catch (failure: CancellationException) { throw failure } catch (failure: Exception) {
             error = failure.message ?: "خواندن حافظه ناموفق بود."
         } finally { loading = false }
     }

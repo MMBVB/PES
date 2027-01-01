@@ -201,17 +201,19 @@ class OidcSessionManager(
 
     fun dispose() = service.dispose()
 
-    private fun memoryNamespace(idToken: String, issuer: String): String? = runCatching {
-        val payload = idToken.split('.').getOrNull(1) ?: return null
-        val claims = JSONObject(String(Base64.getUrlDecoder().decode(payload), Charsets.UTF_8))
-        val subject = claims.optString("sub").takeIf(String::isNotBlank) ?: return null
-        val source = "${issuer.trimEnd('/')}|$subject"
-        MessageDigest.getInstance("SHA-256").digest(source.toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte) }
-    }.getOrNull()
-
     companion object {
         const val AUTH_REQUEST_CODE = 7104
         const val LOGOUT_REQUEST_CODE = 7105
     }
 }
+
+
+/** Stable per-account storage namespace. The unverified claim is used only for partitioning local data. */
+internal fun memoryNamespace(idToken: String, issuer: String): String? = runCatching {
+    val payload = idToken.split('.').getOrNull(1) ?: return null
+    val claims = JSONObject(String(Base64.getUrlDecoder().decode(payload), Charsets.UTF_8))
+    val subject = claims.optString("sub").takeIf(String::isNotBlank) ?: return null
+    val source = "${issuer.trimEnd('/')}|$subject"
+    MessageDigest.getInstance("SHA-256").digest(source.toByteArray(Charsets.UTF_8))
+        .joinToString("") { byte -> "%02x".format(byte) }
+}.getOrNull()

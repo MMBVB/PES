@@ -70,6 +70,8 @@ fun PESNavHost(
             )
         }
     }
+    // The existing ChatViewModel can outlive an account switch; read the latest account store.
+    val latestMemoryStore = androidx.compose.runtime.rememberUpdatedState(memoryStore)
     val memoryExtractor = androidx.compose.runtime.remember {
         HttpMemoryCandidateExtractor(com.pes.app.BuildConfig.PES_BACKEND_BASE_URL, authManager.tokenProvider, com.pes.app.BuildConfig.PES_ALLOW_HTTP_DEV)
     }
@@ -83,7 +85,7 @@ fun PESNavHost(
     val chatViewModel: ChatViewModel = viewModel(factory = ChatViewModel.factory(
         chatBackend,
         MemoryContextProvider { query ->
-            withContext(Dispatchers.IO) { memoryStore?.search(query)?.map { it.content } ?: emptyList() }
+            withContext(Dispatchers.IO) { latestMemoryStore.value?.search(query)?.map { it.content } ?: emptyList() }
         }
     ))
     val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
