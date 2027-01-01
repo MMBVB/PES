@@ -196,7 +196,7 @@ jobs:
           arch: x86_64
           target: google_apis_playstore
           script: >-
-            ./gradlew connectedDebugAndroidTest --no-daemon
+            ./gradlew connectedDebugAndroidTest :core:memory:connectedDebugAndroidTest --no-daemon
             -PPES_ALLOW_HTTP_DEV=true
             -PPES_OIDC_ISSUER=http://10.0.2.2:8081/realms/pes-dev
             -PPES_OIDC_CLIENT_ID=pes-android

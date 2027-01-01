@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets
 import java.time.Instant
 
 fun interface MemoryCandidateExtractor {
-    suspend fun extract(conversationId: String, sourceMessageIds: List<String> = emptyList()): Result<List<MemoryItem>>
+    suspend fun extract(conversationId: String, sourceMessageIds: List<String>): Result<List<MemoryItem>>
 }
 
 /** Explicit, authenticated extraction request. Returned items are still candidates. */
