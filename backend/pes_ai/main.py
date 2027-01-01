@@ -12,7 +12,9 @@ from .schemas import ChatRequest, ChatResponse, Usage, MemoryExtractionRequest
 from .security import SlidingWindowLimiter, authenticate, safe_error_code, validate_provider_url
 from .storage import ConversationStore, assistant_idempotency_key
 from .oidc import OidcVerifier
-from .memory import build_extraction_messages, parse_memory_candidates\nfrom .life import LIFE_KINDS, LifeRecordError, LifeStore\nfrom pydantic import BaseModel, ConfigDict
+from .memory import build_extraction_messages, parse_memory_candidates
+from .life import LifeRecordError, LifeStore
+from pydantic import BaseModel, ConfigDict
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("pes.ai")
