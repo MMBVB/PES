@@ -212,8 +212,6 @@ class LifeStore:
                 raise LifeRecordError("invalid_archived")
         elif kind == "check_in":
             require_parent("habit", payload["habit_id"])
-            if not isinstance(payload["note"], str) if "note" in payload else False:
-                raise LifeRecordError("invalid_note")
 
     def save(self, owner: str, kind: str, payload: dict[str, Any], record_id: str | None = None) -> dict[str, Any]:
         owner = self._owner(owner)
