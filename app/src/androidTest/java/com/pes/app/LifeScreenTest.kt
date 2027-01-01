@@ -1,14 +1,12 @@
 package com.pes.app
 
-import androidx.compose.ui.test.assertDoesNotExist
-import androidx.compose.ui.test.assertExists
-import androidx.compose.ui.test.hasRole
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.Role
 import com.pes.designsystem.theme.PESTheme
 import com.pes.feature.life.LifeScreen
@@ -41,7 +39,7 @@ class LifeScreenTest {
         }
         composeRule.onNodeWithText("آماده‌سازی PES").assertExists()
 
-        composeRule.onAllNodes(hasRole(Role.Checkbox)).onFirst().performClick()
+        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).performClick()
         composeRule.waitUntil(5_000) {
             runBlocking { repository.listTasks().any { it.status == TaskStatus.DONE } }
         }
