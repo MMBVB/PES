@@ -19,6 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.TimeUnit
+import java.io.File
 
 /** Exercises the real browser-based Authorization Code + PKCE round trip against CI Keycloak. */
 @RunWith(AndroidJUnit4::class)
@@ -41,16 +42,22 @@ class LiveKeycloakLoginTest {
         composeRule.onNodeWithText("ورود").performClick()
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        fun visibleUi(): String = runCatching {
+            val path = "/sdcard/pes-keycloak-login-window.xml"
+            device.dumpWindowHierarchy(path)
+            File(path).readText().take(12_000)
+        }.getOrElse { "Unable to capture browser hierarchy: $it" }
+
         val usernameSelector = By.res("username")
         val passwordSelector = By.res("password")
         val usernameField = device.wait(Until.findObject(usernameSelector), TimeUnit.SECONDS.toMillis(45))
             ?: device.wait(Until.findObjects(By.clazz("android.widget.EditText")), TimeUnit.SECONDS.toMillis(10)).orEmpty().getOrNull(0)
-        assertNotNull("Keycloak username field did not appear", usernameField)
+        assertNotNull("Keycloak username field did not appear. Browser UI: ${visibleUi()}", usernameField)
         usernameField!!.setText(username)
 
         val passwordField = device.wait(Until.findObject(passwordSelector), TimeUnit.SECONDS.toMillis(10))
             ?: device.wait(Until.findObjects(By.clazz("android.widget.EditText")), TimeUnit.SECONDS.toMillis(10)).orEmpty().getOrNull(1)
-        assertNotNull("Keycloak password field did not appear; visible UI: ${device.dumpWindowHierarchy("/sdcard/pes-keycloak-login-window.xml")}", passwordField)
+        assertNotNull("Keycloak password field did not appear; visible UI: ${visibleUi()}", passwordField)
         passwordField!!.setText(password)
 
         val submit = device.wait(Until.findObject(By.res("kc-login")), TimeUnit.SECONDS.toMillis(10))
