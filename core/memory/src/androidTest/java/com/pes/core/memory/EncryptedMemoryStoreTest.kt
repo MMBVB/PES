@@ -94,6 +94,19 @@ class EncryptedMemoryStoreTest {
         assertEquals(MemoryStatus.EXPIRED, repo.list().single().status)
     }
 
+    @Test fun exportAppliesRetentionAndExcludesExpiredMemory() {
+        val repo = store("pes.test.memory.export-retention")
+        repo.addCandidate(candidate("m-export-expired").copy(
+            createdAtEpochMs = 1_000L,
+            retention = MemoryRetention.SIX_MONTHS
+        ))
+        repo.approve("m-export-expired", now = 1_000L)
+
+        val exported = repo.exportConfirmedJson()
+        assertEquals(0, org.json.JSONObject(exported).getJSONArray("memories").length())
+        assertEquals(MemoryStatus.EXPIRED, repo.list().single().status)
+    }
+
     @Test fun disputedMemoryMustBeExplicitlyResolved() {
         val repo = store("pes.test.memory.disputed")
         repo.addCandidate(candidate("m-disputed"))
