@@ -45,7 +45,7 @@ class LiveKeycloakLoginTest {
         val passwordSelector = By.res("password")
         val usernameField = device.wait(Until.findObject(usernameSelector), TimeUnit.SECONDS.toMillis(45))
             ?: device.wait(Until.findObject(By.clazz("android.widget.EditText").instance(0)), TimeUnit.SECONDS.toMillis(10))
-        assertNotNull("Keycloak username field did not appear; visible UI: ${device.dumpWindowHierarchy()}", usernameField)
+        assertNotNull("Keycloak username field did not appear", usernameField)
         usernameField!!.setText(username)
 
         val passwordField = device.wait(Until.findObject(passwordSelector), TimeUnit.SECONDS.toMillis(10))
