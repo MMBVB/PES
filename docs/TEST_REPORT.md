@@ -103,3 +103,13 @@ Subsequent commits added P4 extraction/export privacy disclosures, retention enf
 ### Emulator infrastructure failure and correction
 
 A separate run, [53062812676](https://github.com/MMBVB/PES/actions/runs/53062812676), failed before test execution: Android Emulator 37.3.10 was started with `-accel off` on a runner without accessible KVM, rejected software CPU emulation, and never registered with ADB. The workflow now enables KVM permissions where available and exports the TCG opt-in through `$GITHUB_ENV` only as a fallback; the boot timeout is 900 seconds. Commit `7c0d7554` contains this correction. It is pending CI verification, so emulator acceptance remains open.
+
+## Updated source and CI status — 2027-01-01
+
+- Added P4 privacy disclosures before user-triggered extraction (up to 40 recent messages are sent to the configured backend/provider) and before plaintext JSON sharing.
+- Memory export now applies retention expiry before selecting confirmed, non-sensitive records; an Android instrumentation regression test covers expired-record exclusion.
+- Added a zero-cost model allow-list enforced before upstream chat and memory-extraction requests, bound to the configured provider route. The checked-in allow-list is empty.
+- On commit `81bbf403`, CI completed Backend tests/static checks, Keycloak discovery/JWKS, Android unit tests, lint, Debug/Release APK builds, APK secret-pattern scan and artifact upload successfully. Emulator instrumentation was not yet confirmed.
+- Current HEAD `0b8871e43cbd69675ad49cc33b42a3eabb19b822` is under Actions run [53100582755](https://github.com/MMBVB/PES/actions/runs/53100582755). Earlier pass results are not a pass for this HEAD until its jobs finish.
+- No real external AI provider benchmark or Iran no-VPN test has been executed. No paid provider request, payment method, billing activation, wallet top-up or paid service was used.
+- P3/P4 are not accepted yet. P4 migration/rollback and key invalidation/recovery evidence remain outstanding.
