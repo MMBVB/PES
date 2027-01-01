@@ -70,7 +70,7 @@ class EncryptedMemoryStore(
         require(limit in 1..10 && maxChars in 1..4_000)
         val terms = query.trim().lowercase().split(Regex("\\s+")).filter(String::isNotBlank).toSet()
         if (terms.isEmpty()) return emptyList()
-        val ranked = confirmedMemories().map { item ->
+        val ranked = confirmedMemories().filter { it.usageScope != MemoryUsageScope.SEARCH_ONLY }.map { item ->
             item to terms.count { term -> item.content.lowercase().contains(term) }
         }.filter { it.second > 0 }.sortedWith(compareByDescending<Pair<MemoryItem, Int>> { it.second }
             .thenByDescending { it.first.lastConfirmedAtEpochMs ?: 0L })
