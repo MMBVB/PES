@@ -154,6 +154,26 @@ class EncryptedMemoryStoreTest {
         file.writeBytes(nextNonce + nextCiphertext)
 
         assertThrows(IllegalArgumentException::class.java) { repo.list() }
+        // Unsupported data must remain byte-for-byte intact for a future compatible migration.
+        assertArrayEquals(nextNonce + nextCiphertext, file.readBytes())
+    }
+
+    @Test fun missingKeystoreKeyFailsClosedWithoutRecreatingKeyOrChangingCiphertext() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val alias = "pes.test.memory.key-loss"
+        val fileName = "test-$alias.enc"
+        val repo = EncryptedMemoryStore(context, alias, fileName)
+        repo.addCandidate(candidate("m-key-loss"))
+        val file = context.getFileStreamPath(fileName)
+        val originalCiphertext = file.readBytes()
+
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        assertTrue(keyStore.containsAlias(alias))
+        keyStore.deleteEntry(alias)
+
+        assertThrows(IllegalStateException::class.java) { repo.list() }
+        assertFalse(keyStore.containsAlias(alias))
+        assertArrayEquals(originalCiphertext, file.readBytes())
     }
 
     @Test fun modifiedCiphertextIsRejected() {
