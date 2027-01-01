@@ -39,6 +39,26 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["detail"]["code"], "provider_not_configured")
 
+    def test_non_test_model_requires_explicit_zero_cost_allowlist(self):
+        old_settings = main.settings
+        try:
+            configured = replace(
+                main.settings,
+                environment="development",
+                provider_api_key="configured-but-not-free",
+                free_models=(),
+            )
+            main.settings = configured
+            blocked = self.client.post("/v1/chat", headers=self.headers, json={"message": "must not call paid route"})
+            self.assertEqual(blocked.status_code, 503)
+            self.assertEqual(blocked.json()["detail"]["code"], "provider_not_configured")
+
+            approved = replace(configured, free_models=(configured.default_model,))
+            main.settings = approved
+            self.assertTrue(main.provider_is_configured(main.orchestrator.registry.provider, approved.default_model))
+        finally:
+            main.settings = old_settings
+
     def test_gateway_rate_limit_returns_429(self):
         old_limiter = main.limiter
         try:
