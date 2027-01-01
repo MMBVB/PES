@@ -156,7 +156,9 @@ class EncryptedMemoryStore(
         val nonce = encrypted.copyOfRange(0, NONCE_BYTES)
         val ciphertext = encrypted.copyOfRange(NONCE_BYTES, encrypted.size)
         val plaintext = Cipher.getInstance(TRANSFORMATION).run {
-            init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(TAG_BITS, nonce))
+            // Never recreate a missing key while an encrypted file exists. Doing so would
+            // permanently replace the only key capable of decrypting the existing data.
+            init(Cipher.DECRYPT_MODE, getExistingKey(), GCMParameterSpec(TAG_BITS, nonce))
             doFinal(ciphertext)
         }
         val root = JSONObject(String(plaintext, Charsets.UTF_8))
@@ -215,6 +217,12 @@ class EncryptedMemoryStore(
             file.failWrite(output)
             throw failure
         }
+    }
+
+    private fun getExistingKey(): SecretKey {
+        val store = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+        return store.getKey(keyAlias, null) as? SecretKey
+            ?: throw IllegalStateException("Memory encryption key is unavailable; encrypted data was preserved.")
     }
 
     private fun getOrCreateKey(): SecretKey {
