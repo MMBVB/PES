@@ -3,6 +3,8 @@ package com.pes.app.auth
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
+import com.pes.app.BuildConfig
 import net.openid.appauth.AuthorizationException
 import net.openid.appauth.AuthorizationRequest
 import net.openid.appauth.AuthorizationResponse
@@ -112,6 +114,9 @@ class OidcSessionManager(
         val expectedState = pendingAuthState ?: store.readPendingAuthorizationState()
         val response = data?.let { AuthorizationResponse.fromIntent(it) }
         val exception = data?.let { AuthorizationException.fromIntent(it) }
+        if (BuildConfig.DEBUG) {
+            Log.i("PESAuth", "Authorization response received: dataPresent=${data != null}, responsePresent=${response != null}, errorType=${exception?.type}, expectedStatePresent=${!expectedState.isNullOrBlank()}")
+        }
         if (response == null) {
             if (expectedState == null) return
             pendingAuthState = null
@@ -128,9 +133,11 @@ class OidcSessionManager(
         service.performTokenRequest(response.createTokenExchangeRequest()) { tokenResponse, tokenException ->
             if (requestGeneration != sessionGeneration) return@performTokenRequest
             if (tokenResponse == null) {
+                if (BuildConfig.DEBUG) Log.w("PESAuth", "Authorization code exchange failed: errorType=${tokenException?.type}, errorCode=${tokenException?.code}")
                 _error.value = tokenException?.errorDescription ?: "دریافت نشست ورود ناموفق بود."
                 return@performTokenRequest
             }
+            if (BuildConfig.DEBUG) Log.i("PESAuth", "Authorization code exchange succeeded.")
             val next = AuthState(response.request.configuration)
             next.update(response, null)
             next.update(tokenResponse, tokenException)
