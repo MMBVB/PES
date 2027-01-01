@@ -57,4 +57,30 @@ class EncryptedMemoryStoreTest {
             candidate("m-4").copy(sensitivity = MemorySensitivity.SENSITIVE)
         }
     }
+
+    @Test fun exportContainsOnlyConfirmedMemoriesAndOmitsSourceIdentifiers() {
+        val repo = store("pes.test.memory.export")
+        repo.addCandidate(candidate("m-pending"))
+        repo.addCandidate(candidate("m-confirmed"))
+        repo.approve("m-confirmed", now = 4321L)
+
+        val exported = repo.exportConfirmedJson()
+        assertTrue(exported.contains("Learn software engineering"))
+        assertFalse(exported.contains("m-pending"))
+        assertFalse(exported.contains("message-1"))
+        assertEquals(1, org.json.JSONObject(exported).getJSONArray("memories").length())
+    }
+
+    @Test fun modifiedCiphertextIsRejected() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = store("pes.test.memory.tamper")
+        repo.addCandidate(candidate("m-tamper"))
+        val file = context.getFileStreamPath("test-pes.test.memory.tamper.enc")
+        val bytes = file.readBytes()
+        bytes[bytes.lastIndex] = (bytes.last().toInt() xor 0x01).toByte()
+        file.writeBytes(bytes)
+
+        assertThrows(Exception::class.java) { repo.list() }
+    }
+
 }
