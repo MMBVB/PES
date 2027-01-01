@@ -7,8 +7,10 @@
 - Corrective run 53099575453 on application source cb27e2f: Backend tests/static checks, production Compose validation/backend image build, live Keycloak discovery/JWKS, Gradle Wrapper/toolchain verification, Android unit tests, Android lint, Debug APK, Release APK, APK secret-pattern scan and artifact upload all passed.
 - Its dependent emulator job successfully started Keycloak, created an ephemeral test user and started the backend with real OIDC verification plus deterministic CI-only AI. Browser login, refresh, streaming and logout instrumentation is still in progress; no pass is claimed yet.
 - The earlier emulator failure was caused by Gradle evaluating a Release-only HTTPS guard while configuring a Debug instrumentation task. The emulator had booted. The guard was corrected in cb27e2f, and both APK variants then built successfully.
+- A separate older run (53062812676) failed before instrumentation because Android Emulator 37.3.10 was launched with `-accel off` on a runner without accessible KVM; it rejected software CPU emulation and `adb` never saw the device. Workflow commit 7c0d7554 now enables KVM via udev where available, exports `ANDROID_I_WANT_MY_TCG=yes` through `GITHUB_ENV` only as fallback, uses clean no-snapshot/wipe-data startup, and allows a 900-second boot window. This fix is pending CI verification.
 - P4 source changes after cb27e2f include explicit disclosure before cloud memory extraction, a warning for plaintext Sharesheet export, cancellation propagation, retention enforcement at export time, and an export-expiration instrumentation test. The latest CI run for these changes is still queued/in progress.
 - The latest application-source CI run 53100255268 (commit 1a115dcc, including the zero-cost backend gate) is queued. Do not treat queued/in-progress jobs as passes.
+- The emulator-workflow correction is in commit 7c0d7554; its run is pending. The prior 53099575453 emulator step remains in progress on the pre-KVM workflow and cannot verify this new fix.
 
 ## P3 acceptance boundary
 
