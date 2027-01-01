@@ -65,10 +65,12 @@ oidc_verifier = OidcVerifier(settings.oidc_issuer, settings.oidc_audience, setti
                               timeout=min(settings.request_timeout_seconds, 5.0),
                               clock_skew_seconds=settings.oidc_clock_skew_seconds) if settings.auth_mode == "oidc" and settings.oidc_issuer and settings.oidc_jwks_url else None
 
-def provider_is_configured(selected_provider) -> bool:
-    """Check the selected provider's backend-only credential, not just the primary key."""
+def provider_is_configured(selected_provider, model: str | None = None) -> bool:
+    """Fail closed unless a non-test model is explicitly approved as zero-cost."""
     if getattr(selected_provider, "test_only", False):
         return settings.environment == "test" and __import__("os").getenv("PES_TEST_FAKE_PROVIDER", "").strip().lower() == "true"
+    if settings.environment != "test" and (model is None or model not in settings.free_models):
+        return False
     if selected_provider is orchestrator.registry.provider:
         return bool(settings.provider_api_key)
     return bool(getattr(selected_provider, "api_key", None))
@@ -76,8 +78,12 @@ def provider_is_configured(selected_provider) -> bool:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if settings.environment == "production" and not any(provider_is_configured(item) for item in provider_registry.values()):
-        raise RuntimeError("Production requires at least one configured provider credential")
+    approved_free_route = any(
+        provider_is_configured(orchestrator.registry.provider_for(model), model)
+        for model in settings.free_models
+    )
+    if settings.environment == "production" and not approved_free_route:
+        raise RuntimeError("Production requires a configured provider and an explicit PES_FREE_MODELS allow-list")
     if settings.auth_mode == "oidc" and oidc_verifier is None:
         if settings.environment == "production":
             raise RuntimeError("Production requires complete OIDC issuer, audience and JWKS configuration")
@@ -124,15 +130,22 @@ def validate_client_message_id(owner: str, conversation_id: str, client_message_
 async def models(authorization: str | None = Header(default=None)):
     owner = await owner_from_header(authorization)
     limiter.check(owner)
+    model_ids = settings.allowed_models or (settings.default_model,)
+    if settings.environment != "test":
+        model_ids = tuple(model_id for model_id in model_ids if model_id in settings.free_models)
     return {"models": [{
         "id": model_id,
         "provider": orchestrator.registry.provider_for(model_id).name,
         "capabilities": ["text", "streaming"],
-    } for model_id in (settings.allowed_models or (settings.default_model,))]}
+        "zero_cost_approved": settings.environment == "test" or model_id in settings.free_models,
+    } for model_id in model_ids]}
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "provider_configured": any(provider_is_configured(item) for item in provider_registry.values()), "environment": settings.environment}
+    configured = any(provider_is_configured(orchestrator.registry.provider_for(model), model) for model in settings.free_models)
+    if settings.environment == "test":
+        configured = any(provider_is_configured(item) for item in provider_registry.values())
+    return {"status": "ok", "provider_configured": configured, "environment": settings.environment}
 
 @app.post("/v1/chat")
 async def chat(request: ChatRequest, authorization: str | None = Header(default=None)):
@@ -152,9 +165,9 @@ async def chat(request: ChatRequest, authorization: str | None = Header(default=
                     total_tokens=(input_tokens + output_tokens) if input_tokens is not None and output_tokens is not None else None,
                     cost_usd_estimate=cost, cost_is_estimate=True),
             )
-    selected_provider = orchestrator.registry.select(request).provider
-    if not provider_is_configured(selected_provider):
-        raise HTTPException(status_code=503, detail={"code": "provider_not_configured", "message": "Selected AI provider is not configured on the backend"})
+    selected_choice = orchestrator.registry.select(request)
+    if not provider_is_configured(selected_choice.provider, selected_choice.model):
+        raise HTTPException(status_code=503, detail={"code": "provider_not_configured", "message": "Selected AI provider/model is not configured or not approved for zero-cost use"})
     lease_token = None
     claimed_conversation_id = conversation_id
     try:
@@ -214,8 +227,8 @@ async def chat_stream(request: ChatRequest, authorization: str | None = Header(d
                 "cost_usd_estimate": cost, "cost_is_estimate": True,
             }, ensure_ascii=False) + "\n\n"
         return StreamingResponse(cached_events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
-    if not provider_is_configured(choice.provider):
-        raise HTTPException(status_code=503, detail={"code": "provider_not_configured"})
+    if not provider_is_configured(choice.provider, choice.model):
+        raise HTTPException(status_code=503, detail={"code": "provider_not_configured_or_not_zero_cost_approved"})
     lease_token = None
     if request.client_message_id:
         lease_token = store.claim_request(owner, conversation_id, request.client_message_id)
