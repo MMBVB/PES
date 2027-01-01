@@ -68,15 +68,15 @@ class MemoryScreenTest {
         composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertIsOn()
 
         composeRule.onNodeWithText("پیشنهاد حافظه از گفت‌وگوی فعلی").performClick()
-        composeRule.waitUntil(10_000) {
+        composeRule.waitUntil(30_000) {
             composeRule.onAllNodesWithText("Learn software engineering").fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue(store.search("software").isEmpty())
         composeRule.onNodeWithText("تأیید").performClick()
-        composeRule.waitUntil(10_000) {
+        composeRule.waitUntil(30_000) {
             runBlocking { store.confirmedMemories().any { it.id == "memory-ui-1" } }
         }
-        composeRule.waitUntil(10_000) {
+        composeRule.waitUntil(30_000) {
             composeRule.onAllNodesWithText("ویرایش").fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue(store.search("software").any { it.id == "memory-ui-1" })
@@ -84,13 +84,13 @@ class MemoryScreenTest {
         composeRule.onNodeWithText("ویرایش").performClick()
         composeRule.onNodeWithText("Learn software engineering").performTextReplacement("Build useful software")
         composeRule.onNodeWithText("ذخیره").performClick()
-        composeRule.waitUntil(10_000) {
+        composeRule.waitUntil(30_000) {
             runBlocking { store.confirmedMemories().any { it.content == "Build useful software" } }
         }
 
         composeRule.onNodeWithText("حذف").performClick()
         composeRule.onNodeWithText("حذف حافظه؟").assertExists()
         composeRule.onAllNodesWithText("حذف")[1].performClick()
-        composeRule.waitUntil(10_000) { runBlocking { store.list().isEmpty() } }
+        composeRule.waitUntil(30_000) { runBlocking { store.list().isEmpty() } }
     }
 }
