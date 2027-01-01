@@ -109,7 +109,7 @@ fun MemoryScreen(
                                 val (added, refreshed) = withContext(Dispatchers.IO) {
                                     var count = 0
                                     candidates.forEach { candidate ->
-                                        if (runCatching { store.addCandidate(candidate) }.getOrDefault(false)) count++
+                                        if (store.addCandidate(candidate)) count++
                                     }
                                     count to store.list()
                                 }
