@@ -1,6 +1,7 @@
 package com.pes.app
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -33,7 +34,10 @@ class MainActivity : ComponentActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
-            OidcSessionManager.AUTH_REQUEST_CODE -> authManager.handleAuthorizationResult(data)
+            OidcSessionManager.AUTH_REQUEST_CODE -> {
+                if (BuildConfig.DEBUG) Log.i("PESAuth", "Authorization activity result: resultCode=$resultCode, dataPresent=${data != null}")
+                authManager.handleAuthorizationResult(data)
+            }
             OidcSessionManager.LOGOUT_REQUEST_CODE -> authManager.handleEndSessionResult(data)
         }
     }
