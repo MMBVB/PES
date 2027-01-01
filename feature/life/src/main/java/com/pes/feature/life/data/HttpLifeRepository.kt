@@ -77,8 +77,19 @@ class HttpLifeRepository(
     }
 
     private suspend fun save(kind: String, id: String?, data: JSONObject): JSONObject {
-        val result = if (id == null) call("/v1/life/$kind", "POST", JSONObject().put("data", data))
-        else call("/v1/life/$kind/${encoded(id)}", "PUT", JSONObject().put("data", data))
+        val result = if (id == null) {
+            call("/v1/life/$kind", "POST", JSONObject().put("data", data))
+        } else {
+            val path = "/v1/life/$kind/${encoded(id)}"
+            val exists = try {
+                call(path, "GET")
+                true
+            } catch (failure: Exception) {
+                if (failure.message?.contains("life_api_http_404") == true) false else throw failure
+            }
+            if (exists) call(path, "PUT", JSONObject().put("data", data))
+            else call("/v1/life/$kind", "POST", JSONObject().put("id", id).put("data", data))
+        }
         return requireNotNull(result) { "life_api_empty_response" }
     }
 
