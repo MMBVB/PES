@@ -56,7 +56,8 @@ fun PESNavHost(
     val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
     val profileViewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.factory(profileRepository))
     val profileState by profileViewModel.uiState.collectAsStateWithLifecycle()
-    val memoryStore = androidx.compose.runtime.remember { EncryptedMemoryStore(androidx.compose.ui.platform.LocalContext.current) }
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val memoryStore = androidx.compose.runtime.remember(appContext) { EncryptedMemoryStore(appContext) }
     val memoryExtractor = androidx.compose.runtime.remember {
         HttpMemoryCandidateExtractor(com.pes.app.BuildConfig.PES_BACKEND_BASE_URL, authManager.tokenProvider, com.pes.app.BuildConfig.PES_ALLOW_HTTP_DEV)
     }
