@@ -62,10 +62,10 @@ class MemoryScreenTest {
         composeRule.onNodeWithText("با انتخاب استخراج، حداکثر ۴۰ پیام اخیر این گفت‌وگو برای ساخت پیشنهادها به Backend و ارائه‌دهنده هوش مصنوعی تنظیم‌شده ارسال می‌شود. هیچ موردی بدون تأیید تو ذخیره نمی‌شود.").assertIsDisplayed()
         composeRule.onNodeWithText("با اشتراک‌گذاری خروجی، محتوای حافظه در اختیار برنامه مقصد قرار می‌گیرد؛ رمزنگاری و نگهداری در آن برنامه تحت کنترل PES نیست.").assertIsDisplayed()
         composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertIsOff()
-        composeRule.onNode(hasRole(Role.Switch)).performClick()
+        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).performClick()
         composeRule.waitForIdle()
         assertTrue(contextEnabled.value)
-        composeRule.onNode(hasRole(Role.Switch)).assertIsOn()
+        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertIsOn()
 
         composeRule.onNodeWithText("پیشنهاد حافظه از گفت‌وگوی فعلی").performClick()
         composeRule.waitUntil(10_000) {
