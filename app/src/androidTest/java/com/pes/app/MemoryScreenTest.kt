@@ -82,7 +82,10 @@ class MemoryScreenTest {
         assertTrue(store.search("software").any { it.id == "memory-ui-1" })
 
         composeRule.onNodeWithText("ویرایش").performClick()
+        composeRule.onNodeWithText("Learn software engineering").performClick()
         composeRule.onNodeWithText("Learn software engineering").performTextReplacement("Build useful software")
+        composeRule.onNodeWithText("Build useful software").assertExists()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("ذخیره").performClick()
         composeRule.waitUntil(30_000) {
             runBlocking { store.confirmedMemories().any { it.content == "Build useful software" } }

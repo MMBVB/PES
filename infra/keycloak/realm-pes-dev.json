@@ -23,7 +23,7 @@
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "com.pes.evolution:/oauth2redirect"
       },
-      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "basic", "email", "pes-api-audience"]
+      "defaultClientScopes": ["pes-api-audience"]
     },
     {
       "clientId": "pes-api",
