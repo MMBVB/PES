@@ -88,7 +88,6 @@ class LiveKeycloakLoginTest {
         assertNotNull("Keycloak sign-in button did not appear; visible UI: ${visibleUi()}", submit)
         submit!!.click()
 
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         val authenticatedUiReturned = device.wait(
             Until.hasObject(By.text("نشست امن فعال است")),
             TimeUnit.SECONDS.toMillis(60)
