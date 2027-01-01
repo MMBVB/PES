@@ -43,7 +43,7 @@ fun MemoryScreen(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var memoryItems by remember { mutableStateOf(store.list()) }
+    var memoryItems by remember { mutableStateOf(emptyList<MemoryItem>()) }
     var busy by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null)}
@@ -121,7 +121,15 @@ fun MemoryScreen(
             items(memoryItems.filter { it.status == MemoryStatus.CANDIDATE }, key = { it.id }) { item ->
                 MemoryCard(item = item, editing = false, editText = "", onEditText = {},
                     onSave = {}, onApprove = {
-                        store.approve(item.id); refresh()
+                        scope.launch {
+                            busy = true
+                            try {
+                                withContext(Dispatchers.IO) { store.approve(item.id) }
+                                refresh()
+                            } catch (failure: Exception) {
+                                error = failure.message ?: "تأیید حافظه ناموفق بود."
+                            } finally { busy = false }
+                        }
                     }, onDelete = { pendingDelete = item },
                     onStartEdit = {})
             }
