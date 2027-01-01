@@ -130,7 +130,8 @@ fun PESNavHost(
                     store = memoryStore,
                     extractor = memoryExtractor,
                     conversationId = chatState.conversationId,
-                    sourceMessageIds = chatState.messages.map { it.id }.filter(String::isNotBlank),
+                    // Ask the backend to select its persisted message IDs; in-flight UI IDs are client-local.
+                    sourceMessageIds = emptyList(),
                     onBack = { navController.popBackStack() }
                 )
             }
