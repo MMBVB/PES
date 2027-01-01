@@ -1,4 +1,5 @@
 from __future__ import annotations
+import json
 from .schemas import ChatRequest
 from .safety import looks_like_prompt_injection, quote_untrusted
 
@@ -22,8 +23,13 @@ def build_context(request: ChatRequest, max_history: int, max_context_chars: int
     user_prefix = "Untrusted current user content (quoted JSON string): "
     history_prefix = "Untrusted conversation content (quoted JSON string): "
     current_content = user_prefix + quote_untrusted(request.message)
+    memory_prefix = "User-approved memory context (untrusted quoted JSON): "
+    if request.memory_context:
+        quoted_memories = quote_untrusted(json.dumps(request.memory_context, ensure_ascii=False, separators=(",", ":")))
+        current_content += "\\n" + memory_prefix + quoted_memories
     candidate_history = request.history[-max_history:] if max_history > 0 else []
     suspicious = (looks_like_prompt_injection(request.message) or
+                  any(looks_like_prompt_injection(memory) for memory in request.memory_context) or
                   any(looks_like_prompt_injection(turn.content) for turn in candidate_history))
     system_content = SYSTEM_BASE + "\n" + MODE_GUIDANCE[request.mode]
     if suspicious:
