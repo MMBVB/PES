@@ -62,7 +62,22 @@ fun ChatScreen(
     onOpenMemory: () -> Unit
 ) {
     val listState = rememberLazyListState()
-    LaunchedEffect(state.messages.size) { if (state.messages.isNotEmpty()) listState.animateScrollToItem(state.messages.lastIndex) }
+    // A pending assistant placeholder can be the last list item while still having
+    // no visible body. Keep the latest meaningful message (usually the user's
+    // just-sent message) in view until the assistant emits its first content delta.
+    val lastVisibleMessageIndex = state.messages.indexOfLast { message ->
+        message.text.isNotBlank() || message.parts.any { part ->
+            when (part) {
+                is ChatMessagePart.Text -> part.value.isNotBlank()
+                is ChatMessagePart.Notice -> part.value.isNotBlank()
+                is ChatMessagePart.Code -> part.value.isNotBlank()
+            }
+        }
+    }
+    val lastVisibleMessageText = state.messages.getOrNull(lastVisibleMessageIndex)?.text
+    LaunchedEffect(state.messages.size, lastVisibleMessageIndex, lastVisibleMessageText) {
+        if (lastVisibleMessageIndex >= 0) listState.animateScrollToItem(lastVisibleMessageIndex)
+    }
     Column(
         Modifier.fillMaxSize().background(PESColors.MidnightNavy)
             .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
