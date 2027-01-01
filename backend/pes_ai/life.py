@@ -9,8 +9,9 @@ import json
 import sqlite3
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
-from typing import Any, Iterable
+from datetime import date, datetime, timezone
+import re
+from typing import Any
 
 LIFE_KINDS = frozenset({"area", "goal", "task", "event", "habit", "check_in"})
 
@@ -84,6 +85,136 @@ class LifeStore:
             raise LifeRecordError("life_record_too_large")
         return encoded
 
+    @staticmethod
+    def _instant(value: Any, field: str) -> datetime:
+        if not isinstance(value, str):
+            raise LifeRecordError("invalid_" + field)
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise LifeRecordError("invalid_" + field) from exc
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise LifeRecordError("timezone_required_" + field)
+        return parsed
+
+    @staticmethod
+    def _date(value: Any, field: str) -> date:
+        if not isinstance(value, str):
+            raise LifeRecordError("invalid_" + field)
+        try:
+            return date.fromisoformat(value)
+        except ValueError as exc:
+            raise LifeRecordError("invalid_" + field) from exc
+
+    def _validate_payload(self, db: sqlite3.Connection, owner: str, kind: str,
+                          payload: dict[str, Any]) -> None:
+        schemas = {
+            "area": ({"title"}, {"title", "description", "color_key", "status"}),
+            "goal": ({"area_id", "title"}, {"area_id", "title", "description", "target_date", "status"}),
+            "task": ({"title"}, {"area_id", "goal_id", "title", "notes", "due_date", "status", "priority", "completed_at"}),
+            "event": ({"title", "start_at"}, {"title", "description", "start_at", "end_at", "area_id"}),
+            "habit": ({"title", "active_from"}, {"area_id", "title", "description", "frequency", "weekdays", "active_from", "active_until", "archived"}),
+            "check_in": ({"habit_id", "date", "value"}, {"habit_id", "date", "value", "note"}),
+        }
+        required, allowed = schemas[kind]
+        if set(payload) - allowed:
+            raise LifeRecordError("unknown_life_record_field")
+        if required - set(payload):
+            raise LifeRecordError("missing_life_record_field")
+
+        limits = {
+            "title": 160, "description": 2_000, "notes": 4_000,
+            "note": 1_000, "color_key": 32,
+            "area_id": 80, "goal_id": 80, "habit_id": 80,
+        }
+        for field, maximum in limits.items():
+            if field not in payload or payload[field] is None:
+                continue
+            value = payload[field]
+            if not isinstance(value, str) or len(value) > maximum:
+                raise LifeRecordError("invalid_" + field)
+            if field in {"title", "area_id", "goal_id", "habit_id"} and not value.strip():
+                raise LifeRecordError("invalid_" + field)
+        if "title" in payload and (not isinstance(payload["title"], str) or not payload["title"].strip()):
+            raise LifeRecordError("invalid_title")
+        if "color_key" in payload and payload["color_key"] is not None:
+            if not re.fullmatch(r"[a-z0-9_-]{1,32}", payload["color_key"]):
+                raise LifeRecordError("invalid_color_key")
+
+        enum_fields = {
+            "area": ("status", {"ACTIVE", "PAUSED", "ARCHIVED"}, "ACTIVE"),
+            "goal": ("status", {"ACTIVE", "COMPLETED", "PAUSED", "ARCHIVED"}, "ACTIVE"),
+            "task": ("status", {"TODO", "IN_PROGRESS", "DONE", "CANCELLED"}, "TODO"),
+            "task_priority": ("priority", {"LOW", "NORMAL", "HIGH", "URGENT"}, "NORMAL"),
+            "habit": ("frequency", {"DAILY", "WEEKLY", "CUSTOM"}, "DAILY"),
+            "check_in": ("value", {"COMPLETED", "SKIPPED", "MISSED"}, None),
+        }
+        if kind in {"area", "goal", "task", "habit", "check_in"}:
+            fields = [kind]
+            if kind == "task":
+                fields.append("task_priority")
+            for schema_name in fields:
+                field, choices, default = enum_fields[schema_name]
+                value = payload.get(field, default)
+                if value not in choices:
+                    raise LifeRecordError("invalid_" + field)
+
+        for field in ("target_date", "due_date", "date", "active_from", "active_until"):
+            if field in payload and payload[field] is not None:
+                self._date(payload[field], field)
+        instants = {}
+        for field in ("start_at", "end_at", "completed_at"):
+            if field in payload and payload[field] is not None:
+                instants[field] = self._instant(payload[field], field)
+
+        def require_parent(parent_kind: str, parent_id: Any) -> dict[str, Any]:
+            if not isinstance(parent_id, str) or not parent_id.strip():
+                raise LifeRecordError("invalid_" + parent_kind + "_reference")
+            row = db.execute(
+                "SELECT payload FROM life_records WHERE owner=? AND kind=? AND id=?",
+                (owner, parent_kind, parent_id),
+            ).fetchone()
+            if row is None:
+                raise LifeRecordError("missing_" + parent_kind + "_reference")
+            return json.loads(row["payload"])
+
+        if kind == "goal":
+            require_parent("area", payload["area_id"])
+        elif kind == "task":
+            if payload.get("area_id") is not None:
+                require_parent("area", payload["area_id"])
+            if payload.get("goal_id") is not None:
+                goal = require_parent("goal", payload["goal_id"])
+                if payload.get("area_id") is not None and goal.get("area_id") != payload["area_id"]:
+                    raise LifeRecordError("task_goal_area_mismatch")
+            done = payload.get("status", "TODO") == "DONE"
+            if done != (payload.get("completed_at") is not None):
+                raise LifeRecordError("task_completion_timestamp_mismatch")
+        elif kind == "event":
+            if payload.get("area_id") is not None:
+                require_parent("area", payload["area_id"])
+            if "end_at" in instants and instants["end_at"] < instants["start_at"]:
+                raise LifeRecordError("event_end_before_start")
+        elif kind == "habit":
+            if payload.get("area_id") is not None:
+                require_parent("area", payload["area_id"])
+            frequency = payload.get("frequency", "DAILY")
+            weekdays = payload.get("weekdays", [])
+            if not isinstance(weekdays, list) or any(isinstance(day, bool) or not isinstance(day, int) or day not in range(1, 8) for day in weekdays):
+                raise LifeRecordError("invalid_weekdays")
+            if len(set(weekdays)) != len(weekdays):
+                raise LifeRecordError("duplicate_weekdays")
+            if (frequency == "CUSTOM") != bool(weekdays):
+                raise LifeRecordError("custom_weekdays_required")
+            if payload.get("active_until") is not None and self._date(payload["active_until"], "active_until") < self._date(payload["active_from"], "active_from"):
+                raise LifeRecordError("habit_end_before_start")
+            if "archived" in payload and not isinstance(payload["archived"], bool):
+                raise LifeRecordError("invalid_archived")
+        elif kind == "check_in":
+            require_parent("habit", payload["habit_id"])
+            if not isinstance(payload["note"], str) if "note" in payload else False:
+                raise LifeRecordError("invalid_note")
+
     def save(self, owner: str, kind: str, payload: dict[str, Any], record_id: str | None = None) -> dict[str, Any]:
         owner = self._owner(owner)
         kind = self._kind(kind)
@@ -94,6 +225,7 @@ class LifeStore:
         now = datetime.now(timezone.utc).isoformat()
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            self._validate_payload(db, owner, kind, payload)
             existing = db.execute(
                 "SELECT created_at FROM life_records WHERE owner=? AND kind=? AND id=?",
                 (owner, kind, record_id),
