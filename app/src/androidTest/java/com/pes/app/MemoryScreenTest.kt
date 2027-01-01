@@ -71,10 +71,13 @@ class MemoryScreenTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithText("Learn software engineering").fetchSemanticsNodes().isNotEmpty()
         }
+        // A newly extracted candidate must not enter retrieval before explicit approval.
+        assertTrue(store.search("software").isEmpty())
         composeRule.onNodeWithText("تأیید").performClick()
         composeRule.waitUntil(10_000) {
             runBlocking { store.confirmedMemories().any { it.id == "memory-ui-1" } }
         }
+        assertTrue(store.search("software").any { it.id == "memory-ui-1" })
 
         composeRule.onNodeWithText("ویرایش").performClick()
         composeRule.onNodeWithText("Learn software engineering").performTextReplacement("Build useful software")
