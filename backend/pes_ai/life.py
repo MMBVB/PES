@@ -156,7 +156,7 @@ class LifeStore:
             for schema_name in fields:
                 field, choices, default = enum_fields[schema_name]
                 value = payload.get(field, default)
-                if value not in choices:
+                if not isinstance(value, str) or value not in choices:
                     raise LifeRecordError("invalid_" + field)
 
         for field in ("target_date", "due_date", "date", "active_from", "active_until"):
@@ -262,11 +262,45 @@ class LifeStore:
     def delete(self, owner: str, kind: str, record_id: str) -> bool:
         owner, kind = self._owner(owner), self._kind(kind)
         with self._connect() as db:
-            cursor = db.execute(
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                "SELECT id FROM life_records WHERE owner=? AND kind=? AND id=?",
+                (owner, kind, record_id),
+            ).fetchone()
+            if existing is None:
+                return False
+
+            references = {
+                "area": (("goal", "area_id"), ("task", "area_id"), ("event", "area_id"), ("habit", "area_id")),
+                "goal": (("task", "goal_id"),),
+            }
+            for child_kind, field in references.get(kind, ()):
+                rows = db.execute(
+                    "SELECT payload FROM life_records WHERE owner=? AND kind=?",
+                    (owner, child_kind),
+                ).fetchall()
+                if any(json.loads(row["payload"]).get(field) == record_id for row in rows):
+                    raise LifeRecordError(kind + "_is_in_use")
+
+            # A habit owns its check-in history; deleting the habit removes only
+            # that owner's check-ins in the same transaction.
+            if kind == "habit":
+                rows = db.execute(
+                    "SELECT id, payload FROM life_records WHERE owner=? AND kind='check_in'",
+                    (owner,),
+                ).fetchall()
+                check_ids = [row["id"] for row in rows if json.loads(row["payload"]).get("habit_id") == record_id]
+                for check_id in check_ids:
+                    db.execute(
+                        "DELETE FROM life_records WHERE owner=? AND kind='check_in' AND id=?",
+                        (owner, check_id),
+                    )
+
+            db.execute(
                 "DELETE FROM life_records WHERE owner=? AND kind=? AND id=?",
                 (owner, kind, record_id),
             )
-        return cursor.rowcount == 1
+        return True
 
     @staticmethod
     def _decode(row: sqlite3.Row) -> dict[str, Any]:
