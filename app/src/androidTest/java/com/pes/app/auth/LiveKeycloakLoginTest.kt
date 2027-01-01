@@ -1,6 +1,9 @@
 package com.pes.app.auth
 
 import androidx.compose.ui.test.assertIsDisplayed
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,6 +40,19 @@ class LiveKeycloakLoginTest {
         )
         assertTrue("CI test username must not be blank", username!!.isNotBlank())
         assertTrue("CI test password must not be blank", password!!.isNotBlank())
+
+        // Verify the exact custom-scheme redirect can be resolved before opening
+        // the browser; this separates manifest routing failures from Keycloak failures.
+        val redirectIntent = Intent(Intent.ACTION_VIEW, Uri.parse("com.pes.evolution:/oauth2redirect"))
+        val redirectHandlers = composeRule.activity.packageManager.queryIntentActivities(
+            redirectIntent,
+            PackageManager.MATCH_DEFAULT_ONLY
+        )
+        assertTrue(
+            "AppAuth redirect URI is not registered to RedirectUriReceiverActivity: " +
+                redirectHandlers.map { it.activityInfo.name },
+            redirectHandlers.any { it.activityInfo.name == "net.openid.appauth.RedirectUriReceiverActivity" }
+        )
 
         composeRule.onNodeWithText("گفت‌وگو").performClick()
         composeRule.onNodeWithText("ورود").performClick()
