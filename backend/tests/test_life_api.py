@@ -20,6 +20,10 @@ from pes_ai.security import SlidingWindowLimiter
 class LifeApiTests(unittest.TestCase):
     def setUp(self):
         self.old_settings = main.settings
+        self.old_life_store = main.life_store
+        self.temp = tempfile.TemporaryDirectory()
+        from pes_ai.life import LifeStore
+        main.life_store = LifeStore(os.path.join(self.temp.name, "life-api.sqlite3"))
         main.settings = replace(main.settings, auth_mode="static_test", api_tokens=("alice-token", "bob-token"))
         main.limiter = SlidingWindowLimiter(100)
         self.client = TestClient(main.app)
@@ -29,6 +33,8 @@ class LifeApiTests(unittest.TestCase):
     def tearDown(self):
         self.client.close()
         main.settings = self.old_settings
+        main.life_store = self.old_life_store
+        self.temp.cleanup()
 
     def test_create_list_update_get_and_delete(self):
         created = self.client.post("/v1/life/task", headers=self.alice,
