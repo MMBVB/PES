@@ -14,6 +14,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +41,8 @@ fun MemoryScreen(
     extractor: MemoryCandidateExtractor,
     conversationId: String?,
     sourceMessageIds: List<String>,
+    memoryContextEnabled: Boolean,
+    onMemoryContextEnabledChange: (Boolean) -> Unit,
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -65,6 +68,14 @@ fun MemoryScreen(
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
         Text("هیچ پیشنهادی بدون تأیید تو به حافظه قطعی تبدیل نمی‌شود. اطلاعات حساس به‌صورت پیش‌فرض رد می‌شوند.")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text("استفاده از حافظه در گفت‌وگو")
+                Text("در حالت روشن، فقط موارد تأییدشده و مرتبط ممکن است همراه پیام به Backend ارسال شوند. پیش‌فرض خاموش است.",
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = memoryContextEnabled, onCheckedChange = onMemoryContextEnabledChange)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = {
                 scope.launch {

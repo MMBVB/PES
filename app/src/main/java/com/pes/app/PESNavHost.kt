@@ -72,6 +72,8 @@ fun PESNavHost(
     }
     // The existing ChatViewModel can outlive an account switch; read the latest account store.
     val latestMemoryStore = androidx.compose.runtime.rememberUpdatedState(memoryStore)
+    var memoryContextEnabled by androidx.compose.runtime.remember(memoryStorageKey) { androidx.compose.runtime.mutableStateOf(false) }
+    val latestMemoryContextEnabled = androidx.compose.runtime.rememberUpdatedState(memoryContextEnabled)
     val memoryExtractor = androidx.compose.runtime.remember {
         HttpMemoryCandidateExtractor(com.pes.app.BuildConfig.PES_BACKEND_BASE_URL, authManager.tokenProvider, com.pes.app.BuildConfig.PES_ALLOW_HTTP_DEV)
     }
@@ -85,7 +87,10 @@ fun PESNavHost(
     val chatViewModel: ChatViewModel = viewModel(factory = ChatViewModel.factory(
         chatBackend,
         MemoryContextProvider { query ->
-            withContext(Dispatchers.IO) { latestMemoryStore.value?.search(query)?.map { it.content } ?: emptyList() }
+            withContext(Dispatchers.IO) {
+                if (latestMemoryContextEnabled.value) latestMemoryStore.value?.search(query)?.map { it.content } ?: emptyList()
+                else emptyList()
+            }
         }
     ))
     val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
@@ -146,6 +151,8 @@ fun PESNavHost(
                         conversationId = chatState.conversationId,
                         // The backend selects persisted message IDs; in-flight UI IDs are client-local.
                         sourceMessageIds = emptyList(),
+                        memoryContextEnabled = memoryContextEnabled,
+                        onMemoryContextEnabledChange = { memoryContextEnabled = it },
                         onBack = { navController.popBackStack() }
                     )
                 }
