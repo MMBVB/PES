@@ -21,7 +21,7 @@ P4 is not automatic training, silent learning, a local LLM runtime, or a Life OS
 
 ### Candidate extraction
 - POST /v1/memory/candidates is authenticated and owner-scoped.
-- The Android UI starts extraction only after a user action. The app sends the stored conversation ID; when no explicit source IDs are supplied, the backend selects a bounded recent slice from that owner's persisted history.
+- The Android UI starts extraction only after a user action and discloses that up to 40 recent messages are sent to the configured backend and AI provider. The app sends the stored conversation ID; when no explicit source IDs are supplied, the backend selects a bounded recent slice from that owner's persisted history.
 - Transcript text is treated as untrusted data. Model output is schema-validated, limited, source-linked, deduplicated and filtered for sensitive/credential-like content.
 - The endpoint returns requires_user_approval=true and stored=false; the backend never persists or confirms a proposal.
 - Android accepts only non-sensitive, source-linked candidates and stores them locally as pending proposals.
@@ -35,7 +35,7 @@ P4 is not automatic training, silent learning, a local LLM runtime, or a Life OS
 ### User interface
 - MemoryScreen exposes pending, confirmed, disputed and expired groups.
 - User actions include approve, reject, edit, dispute, resolve, delete with confirmation, and explicit JSON export/share.
-- Export includes only confirmed non-sensitive items and omits internal/source message identifiers.
+- Export includes only confirmed non-sensitive items, omits internal/source message identifiers, applies retention expiry at export time, and warns that the selected destination app controls its own handling of shared plaintext JSON.
 - Memory context has a visible opt-in switch and explanatory text.
 
 ## 3. Evidence currently present in source
