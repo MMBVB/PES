@@ -46,7 +46,23 @@ P4 is not automatic training, silent learning, a local LLM runtime, or a Life OS
 - Android instrumentation test source covers approval gating (candidate is not retrievable before approval), encrypted-at-rest content, persistence across store instances, edit/delete, export filtering, deduplication, retention, dispute lifecycle, provenance, unknown-schema byte preservation, missing-KeyStore-key fail-closed behavior without key recreation or ciphertext modification, and ciphertext tamper rejection.
 - Source tests are not evidence of runtime execution until the emulator job passes.
 
-## 4. Remaining acceptance work
+## 4. Latest connected-emulator evidence — run 53151513284
+
+The latest corrective run on branch `fix/p4-emulator-regressions` (tested source commit `d61b299e`) completed with:
+- Backend tests and static checks: PASS.
+- Android compile, unit tests and release packaging: PASS.
+- Live Keycloak discovery and JWKS smoke test: PASS.
+- Core memory connected instrumentation: 15/15 PASS.
+- App connected instrumentation: 9/12 PASS, 3 FAIL.
+
+The three failing app tests are:
+1. `MemoryScreenTest.extractionApprovalEditAndDeletionAreUserControlled`: timed out waiting for the edited content `Build useful software` to appear in confirmed local memory after the save action.
+2. `PESNavigationTest.chatShowsLocalOnlyMessagesWithoutAssistantReply`: the sent text `سلام PES` was not found as a displayed node immediately after tapping send.
+3. `LiveKeycloakLoginTest.userCanSignInThroughKeycloakBrowserAndReturnToApp`: the test did not observe the authenticated app UI after browser submission.
+
+Artifact `18407172366` contains the instrumentation XML, HTML reports and logcat. The source changes for Chat auto-scroll, Memory IME-aware layout and OIDC debug diagnostics/custom-scheme registration checks are present, but this run proves they do not yet pass the complete app instrumentation gate. No test has been weakened and P4 remains unaccepted.
+
+## 5. Remaining acceptance work
 
 | Requirement | Current state | Evidence still required |
 |---|---|---|
@@ -63,7 +79,7 @@ P4 is not automatic training, silent learning, a local LLM runtime, or a Life OS
 | UX/accessibility | Partial | Verify RTL, TalkBack labels and busy-state interaction; storage errors no longer masquerade as an empty store |
 | Account isolation | Implemented in source | Passing multi-account namespace/store tests and stale-context clearing on logout/account switch |
 
-## 5. Known limitations and design boundaries
+## 6. Known limitations and design boundaries
 
 - No automatic background extraction or silent upload is implemented.
 - Extraction requires a configured backend/provider. With no provider configured, the app must show an honest failure; local inference is a later LI phase.
@@ -74,10 +90,10 @@ P4 is not automatic training, silent learning, a local LLM runtime, or a Life OS
 - Android backup/restore behavior for encrypted memory files and Keystore key invalidation needs explicit review.
 - No production provider, production backend deployment, or VPN-free Iranian network test is claimed.
 
-## 6. P4 exit gate
+## 7. P4 exit gate
 
 P4 can be accepted only after all backend and Android unit tests pass on the same latest commit; both connected Android instrumentation tasks pass; approval/retrieval, persistence, encryption, deletion, account isolation and opt-in context tests pass; schema-evolution policy and preservation tests are implemented; security review confirms backup/key-loss behavior/log redaction/deletion; and all status documents contain identical commit-specific evidence.
 
-## 7. P5 scope recovered from Master Blueprint
+## 8. P5 scope recovered from Master Blueprint
 
 P5 is Life OS & Tasks: life areas, goals, tasks, events, habits and check-ins, with full CRUD and dashboard integration. It starts only after P4 passes its exit gate. Adaptive planning, Focus Session, UsageStats/Accessibility and other P6 work are explicitly out of P5 scope.
