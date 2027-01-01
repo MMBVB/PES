@@ -13,6 +13,10 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.UUID
 
+fun interface MemoryContextProvider {
+    suspend fun relevantMemories(query: String): List<String>
+}
+
 enum class ChatRole { USER, ASSISTANT }
 enum class ChatMessageStatus { PENDING, STREAMING, COMPLETED, FAILED, CANCELLED }
 sealed interface ChatMessagePart { data class Text(val value: String) : ChatMessagePart; data class Notice(val value: String) : ChatMessagePart; data class Code(val value: String, val language: String? = null) : ChatMessagePart }
@@ -44,7 +48,8 @@ data class ChatUiState(
 
 class ChatViewModel(
     private val backend: ChatBackendClient,
-    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    private val memoryContextProvider: MemoryContextProvider = MemoryContextProvider { emptyList() }
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ChatUiState(
         conversationId = savedStateHandle.get<String>("conversation_id"),
@@ -99,7 +104,9 @@ class ChatViewModel(
             var completed = false
             var completedConversationId: String? = null
             try {
-                backend.stream(text, conversationId, mode, clientMessageId).collect { event ->
+                val memoryContext = runCatching { memoryContextProvider.relevantMemories(text).take(5).map { it.take(500) } }
+                    .getOrDefault(emptyList())
+                backend.stream(text, conversationId, mode, clientMessageId, memoryContext).collect { event ->
                     when (event) {
                         is ChatBackendEvent.Started -> {
                             savedStateHandle["conversation_id"] = event.conversationId
@@ -229,9 +236,9 @@ class ChatViewModel(
     }
 
     companion object {
-        fun factory(backend: ChatBackendClient): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+        fun factory(backend: ChatBackendClient, memoryContextProvider: MemoryContextProvider = MemoryContextProvider { emptyList() }): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = ChatViewModel(backend) as T
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = ChatViewModel(backend, memoryContextProvider = memoryContextProvider) as T
         }
     }
 }
