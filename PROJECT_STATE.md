@@ -1,5 +1,17 @@
 # Current verified status — 2027-01-01 (supersedes older snapshot statements below)
 
+## Latest execution update — P4 corrections and P5 task UI
+
+- P4 correction branch: `fix/p4-emulator-regressions`, latest tested commit `d61b299e`, CI run [53151513284](https://github.com/MMBVB/PES/actions/runs/53151513284).
+- That run passed Backend tests/static checks, Android compile + unit tests + release packaging, and live Keycloak discovery/JWKS smoke test. Android emulator instrumentation failed; artifact `18407172366` reports 12 app tests with 3 failures and 15/15 core-memory tests passing.
+- Exact app failures: `MemoryScreenTest.extractionApprovalEditAndDeletionAreUserControlled` timed out waiting for the edited content to persist; `PESNavigationTest.chatShowsLocalOnlyMessagesWithoutAssistantReply` could not find the sent text as a displayed node; `LiveKeycloakLoginTest.userCanSignInThroughKeycloakBrowserAndReturnToApp` did not observe the authenticated app UI return. P4 remains unaccepted.
+- P5 remains on feature branches and has progressed beyond the earlier snapshot that said it had not started. The P5 integration branch already contains task create/complete/delete UI and the backend/domain/API for six life-record kinds.
+- A separate branch `feature/p5-task-edit-safety` adds task title/notes editing and explicit destructive-delete confirmation. Compose instrumentation coverage was expanded for create → edit → complete → cancel deletion → confirm deletion. Latest source commit before report update: `d624d316`; report update commit follows.
+- P5 CI run [53152805007](https://github.com/MMBVB/PES/actions/runs/53152805007) has passed Backend tests/static checks and live Keycloak discovery/JWKS; Android unit tests passed while Android lint and APK packaging were still running at this snapshot. No full P5 UI acceptance is claimed.
+- P5 still lacks Compose CRUD screens for areas, goals, events, habits and check-ins, Shamsi/Tehran date UX, richer dashboards/streaks, offline sync/conflict resolution, accessibility and physical-device validation.
+- P4 emulator fixes have not passed the end-to-end gate; P5 remains isolated and must not be merged into `main` until P4 exit criteria pass.
+
+
 **Repository HEAD:** 44f57832d97e7a146381734213ab992691147b46. **Latest application-source commit:** 1a115dcc924214a639d1bf79deab4ffa3613db39. Later commits in this snapshot update reports only.
 
 ## Latest CI evidence
