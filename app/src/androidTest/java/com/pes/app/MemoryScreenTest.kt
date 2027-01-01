@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.mutableStateOf
 import androidx.test.core.app.ApplicationProvider
 import com.pes.core.memory.EncryptedMemoryStore
 import com.pes.core.memory.MemoryCategory
@@ -40,7 +41,7 @@ class MemoryScreenTest {
             "test-memory-ui-${System.nanoTime()}.enc"
         )
         val extractor = MemoryCandidateExtractor { _, _ -> Result.success(listOf(candidate())) }
-        var contextEnabled = false
+        val contextEnabled = mutableStateOf(false)
 
         composeRule.setContent {
             PESTheme {
@@ -49,8 +50,8 @@ class MemoryScreenTest {
                     extractor = extractor,
                     conversationId = "conversation-ui-1",
                     sourceMessageIds = emptyList(),
-                    memoryContextEnabled = contextEnabled,
-                    onMemoryContextEnabledChange = { contextEnabled = it },
+                    memoryContextEnabled = contextEnabled.value,
+                    onMemoryContextEnabledChange = { contextEnabled.value = it },
                     onBack = {}
                 )
             }
@@ -59,7 +60,7 @@ class MemoryScreenTest {
         composeRule.onNode(hasRole(Role.Switch)).assertIsOff()
         composeRule.onNode(hasRole(Role.Switch)).performClick()
         composeRule.waitForIdle()
-        assertTrue(contextEnabled)
+        assertTrue(contextEnabled.value)
         composeRule.onNode(hasRole(Role.Switch)).assertIsOn()
 
         composeRule.onNodeWithText("پیشنهاد حافظه از گفت‌وگوی فعلی").performClick()
