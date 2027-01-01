@@ -158,11 +158,11 @@ fun MemoryScreen(
                 val isEditing = editingId == item.id
                 MemoryCard(item = item, editing = isEditing, editText = if (isEditing) editText else item.content,
                     onEditText = { editText = it },
-                    onSave = {
+                    onSave = { submittedContent ->
                         scope.launch {
                             busy = true
                             try {
-                                val revisedContent = editText.trim()
+                                val revisedContent = submittedContent.trim()
                                 val revised = withContext(Dispatchers.IO) { store.edit(item.id, revisedContent) }
                                 memoryItems = memoryItems.map { current ->
                                     if (current.id == revised.id) revised else current
@@ -193,7 +193,7 @@ fun MemoryScreen(
             item { Text("حافظه‌های مورد اختلاف") }
             items(memoryItems.filter { it.status == MemoryStatus.DISPUTED }, key = { it.id }) { item ->
                 MemoryCard(item = item, editing = false, editText = item.content, onEditText = {},
-                    onSave = {}, onApprove = {}, onDelete = { pendingDelete = item }, onStartEdit = {},
+                    onSave = { _ -> }, onApprove = {}, onDelete = { pendingDelete = item }, onStartEdit = {},
                     onResolve = {
                         scope.launch {
                             busy = true
@@ -247,7 +247,7 @@ private fun MemoryCard(
     editing: Boolean,
     editText: String,
     onEditText: (String) -> Unit,
-    onSave: () -> Unit,
+    onSave: (String) -> Unit,
     onApprove: () -> Unit,
     onDelete: () -> Unit,
     onStartEdit: () -> Unit,
@@ -265,7 +265,7 @@ private fun MemoryCard(
                 if (item.status == MemoryStatus.CONFIRMED && !editing) TextButton(onClick = onStartEdit) { Text("ویرایش") }
                 if (item.status == MemoryStatus.CONFIRMED && !editing) TextButton(onClick = onDispute) { Text("مورد اختلاف") }
                 if (item.status == MemoryStatus.DISPUTED) Button(onClick = onResolve) { Text("تأیید مجدد") }
-                if (editing) Button(onClick = onSave, enabled = editText.isNotBlank()) { Text("ذخیره") }
+                if (editing) Button(onClick = { onSave(editText) }, enabled = editText.isNotBlank()) { Text("ذخیره") }
                 TextButton(onClick = onDelete) { Text(if (item.status == MemoryStatus.CANDIDATE) "رد" else "حذف") }
             }
         }
