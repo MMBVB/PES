@@ -1,0 +1,86 @@
+package com.pes.app
+
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasRole
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.semantics.Role
+import androidx.test.core.app.ApplicationProvider
+import com.pes.core.memory.EncryptedMemoryStore
+import com.pes.core.memory.MemoryCategory
+import com.pes.core.memory.MemoryItem
+import com.pes.feature.chat.MemoryCandidateExtractor
+import com.pes.designsystem.theme.PESTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class MemoryScreenTest {
+    @get:Rule val composeRule = createComposeRule()
+
+    private fun candidate() = MemoryItem(
+        id = "memory-ui-1",
+        category = MemoryCategory.GOAL,
+        content = "Learn software engineering",
+        sourceConversationId = "conversation-ui-1",
+        sourceMessageIds = listOf("message-ui-1"),
+        confidence = 0.9
+    )
+
+    @Test fun extractionApprovalEditAndDeletionAreUserControlled() {
+        val alias = "pes.test.memory.ui.${System.nanoTime()}"
+        val store = EncryptedMemoryStore(
+            ApplicationProvider.getApplicationContext(),
+            alias,
+            "test-memory-ui-${System.nanoTime()}.enc"
+        )
+        val extractor = MemoryCandidateExtractor { _, _ -> Result.success(listOf(candidate())) }
+        var contextEnabled = false
+
+        composeRule.setContent {
+            PESTheme {
+                MemoryScreen(
+                    store = store,
+                    extractor = extractor,
+                    conversationId = "conversation-ui-1",
+                    sourceMessageIds = emptyList(),
+                    memoryContextEnabled = contextEnabled,
+                    onMemoryContextEnabledChange = { contextEnabled = it },
+                    onBack = {}
+                )
+            }
+        }
+
+        composeRule.onNode(hasRole(Role.Switch)).assertIsOff()
+        composeRule.onNode(hasRole(Role.Switch)).performClick()
+        composeRule.waitForIdle()
+        assertTrue(contextEnabled)
+        composeRule.onNode(hasRole(Role.Switch)).assertIsOn()
+
+        composeRule.onNodeWithText("پیشنهاد حافظه از گفت‌وگوی فعلی").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Learn software engineering").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("تأیید").performClick()
+        composeRule.waitUntil(10_000) {
+            runBlocking { store.confirmedMemories().any { it.id == "memory-ui-1" } }
+        }
+
+        composeRule.onNodeWithText("ویرایش").performClick()
+        composeRule.onNodeWithText("Learn software engineering").performTextReplacement("Build useful software")
+        composeRule.onNodeWithText("ذخیره").performClick()
+        composeRule.waitUntil(10_000) {
+            runBlocking { store.confirmedMemories().any { it.content == "Build useful software" } }
+        }
+
+        composeRule.onNodeWithText("حذف").performClick()
+        composeRule.onNodeWithText("حذف حافظه؟").assertExists()
+        composeRule.onAllNodesWithText("حذف").onLast().performClick()
+        composeRule.waitUntil(10_000) { runBlocking { store.list().isEmpty() } }
+    }
+}
