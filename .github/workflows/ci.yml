@@ -190,6 +190,10 @@ jobs:
           PY
       - name: Run emulator tests against live Keycloak and PES backend
         timeout-minutes: 25
+        env:
+          # Current Android Emulator releases require an explicit opt-in for TCG
+          # when hosted Linux runners have no hardware virtualization.
+          ANDROID_I_WANT_MY_TCG: "yes"
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -198,7 +202,7 @@ jobs:
           profile: pixel_2
           emulator-boot-timeout: 600
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-metrics
           script: >-
             ./gradlew connectedDebugAndroidTest :core:memory:connectedDebugAndroidTest --no-daemon
             -PPES_ALLOW_HTTP_DEV=true
