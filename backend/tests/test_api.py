@@ -53,7 +53,15 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(blocked.status_code, 503)
             self.assertEqual(blocked.json()["detail"]["code"], "provider_not_configured")
 
-            approved = replace(configured, free_models=(configured.default_model,))
+            wrong_provider = replace(
+                configured,
+                free_models=(configured.default_model,),
+                model_provider_routes={configured.default_model: "unapproved-provider"},
+            )
+            main.settings = wrong_provider
+            self.assertFalse(main.provider_is_configured(main.orchestrator.registry.provider, wrong_provider.default_model))
+
+            approved = replace(configured, free_models=(configured.default_model,), model_provider_routes={})
             main.settings = approved
             self.assertTrue(main.provider_is_configured(main.orchestrator.registry.provider, approved.default_model))
         finally:
