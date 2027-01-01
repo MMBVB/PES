@@ -65,11 +65,12 @@ class EncryptedMemoryStoreTest {
     @Test fun exportContainsOnlyConfirmedMemoriesAndOmitsSourceIdentifiers() {
         val repo = store("pes.test.memory.export")
         repo.addCandidate(candidate("m-pending"))
-        repo.addCandidate(candidate("m-confirmed"))
+        repo.addCandidate(candidate("m-confirmed").copy(content = "Build a sustainable career"))
         repo.approve("m-confirmed", now = 4321L)
 
         val exported = repo.exportConfirmedJson()
-        assertTrue(exported.contains("Learn software engineering"))
+        assertTrue(exported.contains("Build a sustainable career"))
+        assertFalse(exported.contains("Learn software engineering"))
         assertFalse(exported.contains("m-pending"))
         assertFalse(exported.contains("message-1"))
         assertEquals(1, org.json.JSONObject(exported).getJSONArray("memories").length())
@@ -152,7 +153,6 @@ class EncryptedMemoryStoreTest {
         file.writeBytes(nextNonce + nextCiphertext)
 
         assertThrows(IllegalArgumentException::class.java) { repo.list() }
-        // Unsupported data must remain byte-for-byte intact for a future compatible migration.
         assertArrayEquals(nextNonce + nextCiphertext, file.readBytes())
     }
 
@@ -185,5 +185,4 @@ class EncryptedMemoryStoreTest {
 
         assertThrows(Exception::class.java) { repo.list() }
     }
-
 }

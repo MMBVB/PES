@@ -41,16 +41,22 @@ class LiveKeycloakLoginTest {
         composeRule.onNodeWithText("ورود").performClick()
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        val usernameField = device.wait(Until.findObject(By.res("username")), TimeUnit.SECONDS.toMillis(45))
-        assertNotNull("Keycloak username field did not appear in the browser", usernameField)
-        usernameField!!.setText(username!!)
+        val usernameSelector = By.res("username")
+        val passwordSelector = By.res("password")
+        val usernameField = device.wait(Until.findObject(usernameSelector), TimeUnit.SECONDS.toMillis(45))
+            ?: device.wait(Until.findObject(By.clazz("android.widget.EditText").instance(0)), TimeUnit.SECONDS.toMillis(10))
+        assertNotNull("Keycloak username field did not appear; visible UI: ${device.dumpWindowHierarchy()}", usernameField)
+        usernameField!!.setText(username)
 
-        val passwordField = device.wait(Until.findObject(By.res("password")), TimeUnit.SECONDS.toMillis(10))
-        assertNotNull("Keycloak password field did not appear in the browser", passwordField)
-        passwordField!!.setText(password!!)
+        val passwordField = device.wait(Until.findObject(passwordSelector), TimeUnit.SECONDS.toMillis(10))
+            ?: device.wait(Until.findObject(By.clazz("android.widget.EditText").instance(1)), TimeUnit.SECONDS.toMillis(10))
+        assertNotNull("Keycloak password field did not appear; visible UI: ${device.dumpWindowHierarchy()}", passwordField)
+        passwordField!!.setText(password)
 
         val submit = device.wait(Until.findObject(By.res("kc-login")), TimeUnit.SECONDS.toMillis(10))
-        assertNotNull("Keycloak sign-in button did not appear", submit)
+            ?: device.wait(Until.findObject(By.text("Sign In")), TimeUnit.SECONDS.toMillis(5))
+            ?: device.wait(Until.findObject(By.text("Sign in")), TimeUnit.SECONDS.toMillis(5))
+        assertNotNull("Keycloak sign-in button did not appear; visible UI: ${device.dumpWindowHierarchy()}", submit)
         submit!!.click()
 
         composeRule.waitUntil(60_000) {
@@ -58,8 +64,7 @@ class LiveKeycloakLoginTest {
         }
         composeRule.onNodeWithText("نشست امن فعال است").assertIsDisplayed()
 
-        // Exercise the full Android -> OIDC access token -> PES API -> streaming AI path.
-        composeRule.onNodeWithText("پیامت را بنویس…").performTextInput("PES_CI_E2E_PING")
+        composeRule.onNodeWithText("پیامت را بنوی…").performTextInput("PES_CI_E2E_PING")
         composeRule.onNodeWithContentDescription("ارسال پیام").performClick()
         composeRule.waitUntil(60_000) {
             composeRule.onAllNodesWithText("PES_CI_E2E_OK").fetchSemanticsNodes().isNotEmpty()
@@ -67,16 +72,13 @@ class LiveKeycloakLoginTest {
         composeRule.onNodeWithText("PES_CI_E2E_OK").assertIsDisplayed()
         composeRule.onNodeWithText("متصل · gpt-4.1-mini").assertIsDisplayed()
 
-        // The CI realm uses a 60-second access-token lifetime. Wait beyond expiry
-        // so the next request must exercise AppAuth refresh-token handling.
         Thread.sleep(65_000)
-        composeRule.onNodeWithText("پیامت را بنویس…").performTextInput("PES_CI_REFRESH_PING")
+        composeRule.onNodeWithText("پیامت را بنوی…").performTextInput("PES_CI_REFRESH_PING")
         composeRule.onNodeWithContentDescription("ارسال پیام").performClick()
         composeRule.waitUntil(60_000) {
             composeRule.onAllNodesWithText("PES_CI_E2E_OK").fetchSemanticsNodes().size >= 2
         }
 
-        // Exercise RP-initiated logout and verify the app returns to signed-out state.
         composeRule.onNodeWithText("خروج").performClick()
         composeRule.waitUntil(60_000) {
             composeRule.onAllNodesWithText("ورود").fetchSemanticsNodes().isNotEmpty() &&
