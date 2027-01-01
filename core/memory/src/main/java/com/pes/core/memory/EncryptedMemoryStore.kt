@@ -4,7 +4,6 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
-import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -96,10 +95,40 @@ class EncryptedMemoryStore(
             doFinal(ciphertext)
         }
         val root = JSONObject(String(plaintext, Charsets.UTF_8))
-        val array = root.optJSONArray("items") ?: JSONArray()
-        return (0 until array.length()).map { decode(array.getJSONObject(it)) }
+        val schemaVersion = root.optInt("schema_version", -1)
+        require(schemaVersion == SCHEMA_VERSION) { "Unsupported memory schema version: $schemaVersion" }
+        val array = root.optJSONArray("items")
+            ?: throw IllegalStateException("Encrypted memory document has no items array.")
+        val decoded = (0 until array.length()).map { index -> decode(array.getJSONObject(index)) }
+        require(decoded.map { it.id }.distinct().size == decoded.size) {
+            "Encrypted memory document contains duplicate IDs."
+        }
+        return decoded
     }
 
+    /**
+     * Explicit user-initiated export. Only confirmed, non-sensitive memories are included;
+     * internal identifiers and source message IDs are intentionally omitted.
+     */
+    fun exportConfirmedJson(): String = synchronized(lock) {
+        val memories = JSONArray()
+        readAll().filter {
+            it.status == MemoryStatus.CONFIRMED && it.sensitivity == MemorySensitivity.NON_SENSITIVE
+        }.forEach { item ->
+            memories.put(JSONObject()
+                .put("category", item.category.name)
+                .put("content", item.content)
+                .put("confirmed_at_epoch_ms", item.lastConfirmedAtEpochMs ?: JSONObject.NULL)
+                .put("usage_scope", item.usageScope.name)
+                .put("retention", item.retention.name))
+        }
+        JSONObject()
+            .put("format", "pes-memory-export")
+            .put("version", SCHEMA_VERSION)
+            .put("exported_at_epoch_ms", System.currentTimeMillis())
+            .put("memories", memories)
+            .toString(2)
+    }
     private fun writeAll(items: List<MemoryItem>) {
         val root = JSONObject().put("schema_version", SCHEMA_VERSION).put("items", JSONArray().apply {
             items.forEach { put(encode(it)) }
