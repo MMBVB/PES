@@ -26,20 +26,22 @@ class EncryptedMemoryStore(
     private val file = AtomicFile(File(context.applicationContext.filesDir, fileName))
     private val lock = Any()
 
-    fun list(): List<MemoryItem> = synchronized(lock) { readAll() }
+    fun list(now: Long = System.currentTimeMillis()): List<MemoryItem> = synchronized(lock) {
+        val all = readAll()
+        val updated = all.map { item ->
+            if (item.status == MemoryStatus.CONFIRMED && isExpired(item, now)) {
+                item.copy(status = MemoryStatus.EXPIRED, updatedAtEpochMs = now)
+            } else item
+        }
+        if (updated != all) writeAll(updated)
+        updated
+    }
 
     fun pendingCandidates(): List<MemoryItem> =
         list().filter { it.status == MemoryStatus.CANDIDATE }.sortedByDescending { it.createdAtEpochMs }
 
-    fun confirmedMemories(now: Long = System.currentTimeMillis()): List<MemoryItem> = synchronized(lock) {
-        val all = readAll()
-        val updated = all.map { item ->
-            if (item.status == MemoryStatus.CONFIRMED && isExpired(item, now)) item.copy(status = MemoryStatus.EXPIRED, updatedAtEpochMs = now)
-            else item
-        }
-        if (updated != all) writeAll(updated)
-        updated.filter { it.status == MemoryStatus.CONFIRMED }.sortedByDescending { it.updatedAtEpochMs }
-    }
+    fun confirmedMemories(now: Long = System.currentTimeMillis()): List<MemoryItem> =
+        list(now).filter { it.status == MemoryStatus.CONFIRMED }.sortedByDescending { it.updatedAtEpochMs }
 
     fun expireDue(now: Long = System.currentTimeMillis()): Int = synchronized(lock) {
         val all = readAll()
