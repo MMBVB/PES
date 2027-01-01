@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import tempfile
 import unittest
+from dataclasses import replace
 
 _TMP = tempfile.TemporaryDirectory()
 os.environ["PES_DATABASE_PATH"] = os.path.join(_TMP.name, "life-api.sqlite3")
@@ -18,6 +19,8 @@ from pes_ai.security import SlidingWindowLimiter
 
 class LifeApiTests(unittest.TestCase):
     def setUp(self):
+        self.old_settings = main.settings
+        main.settings = replace(main.settings, auth_mode="static_test", api_tokens=("alice-token", "bob-token"))
         main.limiter = SlidingWindowLimiter(100)
         self.client = TestClient(main.app)
         self.alice = {"Authorization": "Bearer alice-token"}
@@ -25,6 +28,7 @@ class LifeApiTests(unittest.TestCase):
 
     def tearDown(self):
         self.client.close()
+        main.settings = self.old_settings
 
     def test_create_list_update_get_and_delete(self):
         created = self.client.post("/v1/life/task", headers=self.alice,

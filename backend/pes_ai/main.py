@@ -410,9 +410,6 @@ async def update_life_record(kind: str, record_id: str, body: LifeRecordBody,
     owner = await owner_from_header(authorization)
     limiter.check(owner)
     try:
-        existing = life_store.get(owner, kind, record_id)
-        if existing is None:
-            raise HTTPException(status_code=404, detail={"code": "life_record_not_found"})
         record = life_store.save(owner, kind, body.data, record_id)
     except LifeRecordError as exc:
         raise HTTPException(status_code=422, detail={"code": str(exc)})
