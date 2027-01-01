@@ -27,6 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +41,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pes.designsystem.theme.PESColors
 import com.pes.feature.life.domain.LifeRepository
+import com.pes.feature.life.domain.LifeArea
+import com.pes.feature.life.domain.LifeAreaStatus
 import com.pes.feature.life.domain.LifeTask
 import com.pes.feature.life.domain.TaskPriority
 import com.pes.feature.life.domain.TaskStatus
@@ -59,6 +63,7 @@ fun LifeScreen(repository: LifeRepository?, signedIn: Boolean, onLogin: () -> Un
     var draftNotes by remember { mutableStateOf("") }
     var editingTask by remember { mutableStateOf<LifeTask?>(null) }
     var deletingTask by remember { mutableStateOf<LifeTask?>(null) }
+    var selectedTab by remember { mutableStateOf(0) }
 
     suspend fun reload() {
         val repo = repository ?: return
@@ -104,42 +109,51 @@ fun LifeScreen(repository: LifeRepository?, signedIn: Boolean, onLogin: () -> Un
         } else if (repository == null) {
             LifeNotice("Backend تنظیم نشده است", "برای ثبت پایدار وظایف، آدرس امن Backend باید در پیکربندی برنامه تعیین شود.")
         } else {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("وظایف", color = PESColors.SoftWhite, style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.weight(1f))
-                Button(onClick = { draftTitle = ""; draftNotes = ""; showAdd = true }, enabled = !busy) {
-                    Icon(Icons.Filled.Add, contentDescription = null)
-                    Text("وظیفه جدید", modifier = Modifier.padding(start = 6.dp))
-                }
+            TabRow(selectedTabIndex = selectedTab) {
+                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("وظایف") })
+                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("حوزه‌ها") })
             }
 
-            error?.let { Text(it, color = PESColors.WarmSand, style = MaterialTheme.typography.bodySmall) }
-
-            when {
-                loading -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = PESColors.SoftTeal)
-                    Text("در حال دریافت اطلاعات…", color = PESColors.TextSecondary)
-                }
-                tasks.isEmpty() -> LifeNotice(
-                    "هنوز وظیفه‌ای ثبت نکرده‌ای",
-                    "با یک کار کوچک و مشخص شروع کن. هیچ پیشرفت یا امتیاز ساختگی نمایش داده نمی‌شود.",
-                    "افزودن اولین وظیفه"
-                ) { draftTitle = ""; showAdd = true }
-                else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(tasks, key = { it.id }) { task ->
-                        TaskRow(task, !busy, onToggle = {
-                            val now = Instant.now()
-                            val done = task.status != TaskStatus.DONE
-                            runTaskAction {
-                                repository.saveTask(task.copy(
-                                    status = if (done) TaskStatus.DONE else TaskStatus.TODO,
-                                    completedAt = if (done) now else null,
-                                    updatedAt = now
-                                ))
-                            }
-                        }, onEdit = { editingTask = task; draftTitle = task.title; draftNotes = task.notes }, onDelete = { deletingTask = task })
+            if (selectedTab == 0) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("وظایف", color = PESColors.SoftWhite, style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = { draftTitle = ""; draftNotes = ""; showAdd = true }, enabled = !busy) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Text("وظیفه جدید", modifier = Modifier.padding(start = 6.dp))
                     }
                 }
+
+                error?.let { Text(it, color = PESColors.WarmSand, style = MaterialTheme.typography.bodySmall) }
+
+                when {
+                    loading -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = PESColors.SoftTeal)
+                        Text("در حال دریافت اطلاعات…", color = PESColors.TextSecondary)
+                    }
+                    tasks.isEmpty() -> LifeNotice(
+                        "هنوز وظیفه‌ای ثبت نکرده‌ای",
+                        "با یک کار کوچک و مشخص شروع کن. هیچ پیشرفت یا امتیاز ساختگی نمایش داده نمی‌شود.",
+                        "افزودن اولین وظیفه"
+                    ) { draftTitle = ""; draftNotes = ""; showAdd = true }
+                    else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(tasks, key = { it.id }) { task ->
+                            TaskRow(task, !busy, onToggle = {
+                                val now = Instant.now()
+                                val done = task.status != TaskStatus.DONE
+                                runTaskAction {
+                                    repository.saveTask(task.copy(
+                                        status = if (done) TaskStatus.DONE else TaskStatus.TODO,
+                                        completedAt = if (done) now else null,
+                                        updatedAt = now
+                                    ))
+                                }
+                            }, onEdit = { editingTask = task; draftTitle = task.title; draftNotes = task.notes }, onDelete = { deletingTask = task })
+                        }
+                    }
+                }
+            } else {
+                LifeAreasPanel(repository = repository, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -246,6 +260,178 @@ fun LifeScreen(repository: LifeRepository?, signedIn: Boolean, onLogin: () -> Un
         )
     }
 
+}
+
+@Composable
+private fun LifeAreasPanel(repository: LifeRepository, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
+    var areas by remember { mutableStateOf<List<LifeArea>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var showEditor by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<LifeArea?>(null) }
+    var deleting by remember { mutableStateOf<LifeArea?>(null) }
+    var title by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+
+    suspend fun reload() { areas = repository.listAreas() }
+    LaunchedEffect(repository) {
+        loading = true
+        error = null
+        try { reload() }
+        catch (failure: CancellationException) { throw failure }
+        catch (failure: Exception) { error = failure.message ?: "بارگذاری حوزه‌ها ناموفق بود." }
+        finally { loading = false }
+    }
+    fun runAction(action: suspend () -> Unit) {
+        scope.launch {
+            busy = true
+            error = null
+            try { action(); reload() }
+            catch (failure: CancellationException) { throw failure }
+            catch (failure: Exception) { error = failure.message ?: "عملیات حوزه زندگی ناموفق بود." }
+            finally { busy = false }
+        }
+    }
+
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("حوزه‌های من", color = PESColors.SoftWhite, style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.weight(1f))
+            Button(enabled = !busy, onClick = {
+                editing = null
+                title = ""
+                description = ""
+                showEditor = true
+            }) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Text("حوزه جدید", modifier = Modifier.padding(start = 6.dp))
+            }
+        }
+        error?.let { Text(it, color = PESColors.WarmSand, style = MaterialTheme.typography.bodySmall) }
+        when {
+            loading -> CircularProgressIndicator(color = PESColors.SoftTeal)
+            areas.isEmpty() -> LifeNotice(
+                "هنوز حوزه‌ای نساخته‌ای",
+                "حوزه‌ها بخش‌های مهم زندگی را از هم جدا می‌کنند؛ مثل یادگیری، کار، سلامت یا روابط.",
+                "ساخت اولین حوزه"
+            ) {
+                editing = null
+                title = ""
+                description = ""
+                showEditor = true
+            }
+            else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(areas, key = { it.id }) { area ->
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = PESColors.Surface),
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(area.title, color = PESColors.SoftWhite, style = MaterialTheme.typography.titleMedium)
+                                if (area.description.isNotBlank()) Text(area.description, color = PESColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    when (area.status) {
+                                        LifeAreaStatus.ACTIVE -> "فعال"
+                                        LifeAreaStatus.PAUSED -> "متوقف"
+                                        LifeAreaStatus.ARCHIVED -> "بایگانی‌شده"
+                                    },
+                                    color = PESColors.TextMuted,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                            IconButton(enabled = !busy, onClick = {
+                                editing = area
+                                title = area.title
+                                description = area.description
+                                showEditor = true
+                            }) { Icon(Icons.Filled.Edit, contentDescription = "ویرایش حوزه", tint = PESColors.TextSecondary) }
+                            IconButton(enabled = !busy, onClick = { deleting = area }) {
+                                Icon(Icons.Filled.Delete, contentDescription = "حذف حوزه", tint = PESColors.TextSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showEditor) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showEditor = false },
+            title = { Text(if (editing == null) "حوزه جدید" else "ویرایش حوزه") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it.take(80) },
+                        label = { Text("نام حوزه") },
+                        singleLine = true,
+                        enabled = !busy
+                    )
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it.take(1_000) },
+                        label = { Text("توضیحات") },
+                        minLines = 2,
+                        enabled = !busy
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = title.isNotBlank() && !busy, onClick = {
+                    val current = editing
+                    val now = Instant.now()
+                    runAction {
+                        val area = if (current == null) {
+                            LifeArea(
+                                id = UUID.randomUUID().toString(),
+                                title = title.trim(),
+                                description = description.trim(),
+                                status = LifeAreaStatus.ACTIVE,
+                                createdAt = now,
+                                updatedAt = now
+                            )
+                        } else current.copy(
+                            title = title.trim(),
+                            description = description.trim(),
+                            updatedAt = now
+                        )
+                        repository.saveArea(area)
+                        showEditor = false
+                    }
+                }) { Text("ذخیره") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { showEditor = false }) { Text("انصراف") }
+            }
+        )
+    }
+
+    deleting?.let { area ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) deleting = null },
+            title = { Text("حذف حوزه؟") },
+            text = { Text("حوزه «${area.title}» حذف شود؟ اگر هدف یا وظیفه‌ای به آن وابسته باشد، سرور حذف را رد می‌کند.") },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    runAction {
+                        repository.deleteArea(area.id)
+                        deleting = null
+                    }
+                }) { Text("حذف") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { deleting = null }) { Text("انصراف") }
+            }
+        )
+    }
 }
 
 @Composable
