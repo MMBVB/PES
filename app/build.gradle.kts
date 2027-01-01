@@ -66,6 +66,7 @@ dependencies {
     implementation(project(":feature:home"))
     implementation(project(":feature:settings"))
     implementation(project(":core:time"))
+    implementation(project(":core:memory"))
     implementation(project(":feature:chat"))
     implementation(project(":feature:profile"))
     implementation(project(":feature:life"))

@@ -1,0 +1,60 @@
+package com.pes.core.memory
+
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import android.content.Context
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class EncryptedMemoryStoreTest {
+    private fun store(alias: String) = EncryptedMemoryStore(
+        ApplicationProvider.getApplicationContext<Context>(), alias, "test-$alias.enc"
+    )
+
+    private fun candidate(id: String = "m-1") = MemoryItem(
+        id = id,
+        category = MemoryCategory.GOAL,
+        content = "Learn software engineering",
+        sourceConversationId = "conversation-1",
+        sourceMessageIds = listOf("message-1"),
+        confidence = 0.92
+    )
+
+    @Test fun candidateRequiresApprovalAndOnlyConfirmedItemsAreSearchable() {
+        val repo = store("pes.test.memory.approval")
+        repo.addCandidate(candidate())
+        assertEquals(1, repo.pendingCandidates().size)
+        assertTrue(repo.search("software").isEmpty())
+        repo.approve("m-1", now = 1234L)
+        assertEquals(1, repo.search("software").size)
+    }
+
+    @Test fun editAndDeletePersistAcrossStoreInstances() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val first = store("pes.test.memory.crud")
+        first.addCandidate(candidate("m-2"))
+        first.approve("m-2", now = 1234L)
+        first.edit("m-2", "Become a strong software engineer", now = 2345L)
+        val second = EncryptedMemoryStore(context, "pes.test.memory.crud", "test-pes.test.memory.crud.enc")
+        assertEquals("Become a strong software engineer", second.confirmedMemories().single().content)
+        second.delete("m-2")
+        assertTrue(first.list().isEmpty())
+    }
+
+    @Test fun encryptedFileDoesNotContainPlaintextMemoryContent() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = store("pes.test.memory.cipher")
+        repo.addCandidate(candidate("m-3"))
+        val file = context.getFileStreamPath("test-pes.test.memory.cipher.enc")
+        val bytes = file.readBytes()
+        assertFalse(String(bytes, Charsets.ISO_8859_1).contains("Learn software engineering"))
+    }
+
+    @Test fun sensitiveMemoryIsRejectedByDefault() {
+        assertThrows(IllegalArgumentException::class.java) {
+            candidate("m-4").copy(sensitivity = MemorySensitivity.SENSITIVE)
+        }
+    }
+}
