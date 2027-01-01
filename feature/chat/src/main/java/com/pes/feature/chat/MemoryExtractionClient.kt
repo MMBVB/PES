@@ -86,7 +86,7 @@ class HttpMemoryCandidateExtractor(
                     }
                     val content = item.optString("content").trim()
                     if (content.length !in 3..500) return@mapNotNull null
-                    val confidence = confidence
+                    val confidence = item.optDouble("confidence", 0.5)
                         .takeIf { it.isFinite() && it in 0.0..1.0 } ?: return@mapNotNull null
                     val createdAt = runCatching { Instant.parse(item.optString("created_at")).toEpochMilli() }
                         .getOrDefault(System.currentTimeMillis())
@@ -99,7 +99,7 @@ class HttpMemoryCandidateExtractor(
                         createdAtEpochMs = createdAt,
                         sourceConversationId = conversationId,
                         sourceMessageIds = sourceIds,
-                        confidence = item.optDouble("confidence", 0.5)
+                        confidence = confidence
                     )
                 }
             } finally {
