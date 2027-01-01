@@ -7,7 +7,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.security.KeyStore
-import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
@@ -146,11 +145,10 @@ class EncryptedMemoryStoreTest {
         }
         val document = org.json.JSONObject(String(plaintext, Charsets.UTF_8))
             .put("schema_version", 999)
-        val nextNonce = ByteArray(12).also(SecureRandom()::nextBytes)
-        val nextCiphertext = Cipher.getInstance("AES/GCM/NoPadding").run {
-            init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, nextNonce))
-            doFinal(document.toString().toByteArray(Charsets.UTF_8))
-        }
+        val encryptor = Cipher.getInstance("AES/GCM/NoPadding")
+        encryptor.init(Cipher.ENCRYPT_MODE, key)
+        val nextNonce = encryptor.iv
+        val nextCiphertext = encryptor.doFinal(document.toString().toByteArray(Charsets.UTF_8))
         file.writeBytes(nextNonce + nextCiphertext)
 
         assertThrows(IllegalArgumentException::class.java) { repo.list() }

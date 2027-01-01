@@ -88,7 +88,7 @@ class MemoryScreenTest {
 
         composeRule.onNodeWithText("حذف").performClick()
         composeRule.onNodeWithText("حذف حافظه؟").assertExists()
-        composeRule.onAllNodesWithText("حذف").onLast().performClick()
+        composeRule.onAllNodesWithText("حذف")[1].performClick()
         composeRule.waitUntil(10_000) { runBlocking { store.list().isEmpty() } }
     }
 }

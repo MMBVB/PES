@@ -8,7 +8,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.KeyStore
-import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -203,11 +202,13 @@ class EncryptedMemoryStore(
             items.forEach { put(encode(it)) }
         })
         val plaintext = root.toString().toByteArray(Charsets.UTF_8)
-        val nonce = ByteArray(NONCE_BYTES).also(SecureRandom()::nextBytes)
-        val ciphertext = Cipher.getInstance(TRANSFORMATION).run {
-            init(Cipher.ENCRYPT_MODE, getOrCreateKey(), GCMParameterSpec(TAG_BITS, nonce))
-            doFinal(plaintext)
-        }
+        // AndroidKeyStore generates the randomized GCM IV; caller-provided IVs
+        // are rejected by modern Android Keystore implementations.
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val nonce = requireNotNull(cipher.iv) { "AndroidKeyStore did not provide a GCM IV." }
+        require(nonce.size == NONCE_BYTES) { "Unexpected AES-GCM IV length." }
+        val ciphertext = cipher.doFinal(plaintext)
         val output = file.startWrite()
         try {
             output.write(nonce)
