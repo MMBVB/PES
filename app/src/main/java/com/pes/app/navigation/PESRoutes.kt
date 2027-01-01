@@ -7,6 +7,7 @@ object PESRoutes {
     const val PROGRESS = "progress"
     const val PROFILE = "profile"
     const val SETTINGS = "settings"
+    const val MEMORY = "memory"
     val topLevel: Set<String> = setOf(HOME, CHAT, LIFE, PROGRESS)
-    val all: Set<String> = topLevel + setOf(PROFILE, SETTINGS)
+    val all: Set<String> = topLevel + setOf(PROFILE, SETTINGS, MEMORY)
 }

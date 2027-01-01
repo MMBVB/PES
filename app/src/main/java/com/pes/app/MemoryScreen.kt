@@ -1,0 +1,124 @@
+package com.pes.app
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.pes.core.memory.EncryptedMemoryStore
+import com.pes.core.memory.MemoryItem
+import com.pes.core.memory.MemoryStatus
+import com.pes.feature.chat.MemoryCandidateExtractor
+import kotlinx.coroutines.launch
+
+@Composable
+fun MemoryScreen(
+    store: EncryptedMemoryStore,
+    extractor: MemoryCandidateExtractor,
+    conversationId: String?,
+    sourceMessageIds: List<String>,
+    onBack: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var items by remember { mutableStateOf(store.list()) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var editText by remember { mutableStateOf("") }
+    fun refresh() { items = store.list() }
+
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("حافظه شخصی PES")
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Text("هیچ پیشنهادی بدون تأیید تو به حافظه قطعی تبدیل نمی‌شود. اطلاعات حساس به‌صورت پیش‌فرض رد می‌شوند.")
+        Button(
+            enabled = !busy && !conversationId.isNullOrBlank(),
+            onClick = {
+                scope.launch {
+                    busy = true
+                    error = null
+                    extractor.extract(conversationId!!, sourceMessageIds)
+                        .onSuccess { candidates ->
+                            candidates.forEach { candidate ->
+                                runCatching { store.addCandidate(candidate) }
+                            }
+                            refresh()
+                        }
+                        .onFailure { error = it.message ?: "استخراج پیشنهادها ناموفق بود." }
+                    busy = false
+                }
+            }
+        ) { Text(if (busy) "در حال بررسی گفت‌وگو…" else "پیشنهاد حافظه از گفت‌وگوی فعلی") }
+        if (conversationId.isNullOrBlank()) Text("برای استخراج، ابتدا یک گفت‌وگوی ثبت‌شده با PES انجام بده.")
+        error?.let { Text("خطا: $it") }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { Text("پیشنهادهای در انتظار تأیید") }
+            items(items.filter { it.status == MemoryStatus.CANDIDATE }, key = { it.id }) { item ->
+                MemoryCard(item = item, editing = false, editText = "", onEditText = {},
+                    onSave = {}, onApprove = {
+                        store.approve(item.id); refresh()
+                    }, onDelete = { store.reject(item.id); refresh() },
+                    onStartEdit = {})
+            }
+            item { Text("حافظه‌های تأییدشده") }
+            items(items.filter { it.status == MemoryStatus.CONFIRMED }, key = { it.id }) { item ->
+                val isEditing = editingId == item.id
+                MemoryCard(item = item, editing = isEditing, editText = if (isEditing) editText else item.content,
+                    onEditText = { editText = it },
+                    onSave = {
+                        store.edit(item.id, editText)
+                        editingId = null
+                        refresh()
+                    },
+                    onApprove = {},
+                    onDelete = { store.delete(item.id); refresh() },
+                    onStartEdit = { editingId = item.id; editText = item.content })
+            }
+        }
+    }
+}
+
+@Composable
+private fun MemoryCard(
+    item: MemoryItem,
+    editing: Boolean,
+    editText: String,
+    onEditText: (String) -> Unit,
+    onSave: () -> Unit,
+    onApprove: () -> Unit,
+    onDelete: () -> Unit,
+    onStartEdit: () -> Unit
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(item.category.name)
+            if (editing) OutlinedTextField(value = editText, onValueChange = onEditText, modifier = Modifier.fillMaxWidth())
+            else Text(item.content)
+            Text("منبع: گفت‌وگو " + item.sourceConversationId.take(12) + " · اطمینان " + (item.confidence * 100).toInt() + "٪")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (item.status == MemoryStatus.CANDIDATE) Button(onClick = onApprove) { Text("تأیید") }
+                if (item.status == MemoryStatus.CONFIRMED && !editing) TextButton(onClick = onStartEdit) { Text("ویرایش") }
+                if (editing) Button(onClick = onSave, enabled = editText.isNotBlank()) { Text("ذخیره") }
+                TextButton(onClick = onDelete) { Text(if (item.status == MemoryStatus.CANDIDATE) "رد" else "حذف") }
+            }
+        }
+    }
+}

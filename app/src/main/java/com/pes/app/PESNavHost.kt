@@ -30,6 +30,8 @@ import com.pes.app.navigation.PESRoutes
 import com.pes.designsystem.theme.PESColors
 import com.pes.feature.chat.ChatScreen
 import com.pes.feature.chat.ChatViewModel
+import com.pes.core.memory.EncryptedMemoryStore
+import com.pes.feature.chat.HttpMemoryCandidateExtractor
 import com.pes.feature.chat.HttpChatBackendClient
 import com.pes.app.auth.OidcSessionManager
 import com.pes.feature.home.HomeScreen
@@ -54,6 +56,10 @@ fun PESNavHost(
     val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
     val profileViewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.factory(profileRepository))
     val profileState by profileViewModel.uiState.collectAsStateWithLifecycle()
+    val memoryStore = androidx.compose.runtime.remember { EncryptedMemoryStore(androidx.compose.ui.platform.LocalContext.current) }
+    val memoryExtractor = androidx.compose.runtime.remember {
+        HttpMemoryCandidateExtractor(com.pes.app.BuildConfig.PES_BACKEND_BASE_URL, authManager.tokenProvider, com.pes.app.BuildConfig.PES_ALLOW_HTTP_DEV)
+    }
     val chatBackend = androidx.compose.runtime.remember {
         HttpChatBackendClient(
             baseUrl = com.pes.app.BuildConfig.PES_BACKEND_BASE_URL,
@@ -108,7 +114,16 @@ fun PESNavHost(
             composable(PESRoutes.CHAT) {
                 val signedIn by authManager.signedIn.collectAsStateWithLifecycle()
                 val authError by authManager.error.collectAsStateWithLifecycle()
-                ChatScreen(chatState, chatViewModel::updateDraft, chatViewModel::sendMessage, chatViewModel::clearConversation, chatViewModel::cancelRequest, chatViewModel::retryLastMessage, { navController.popBackStack() }, signedIn, authError, { authManager.login(false) }, { authManager.login(true) }, { authManager.logout(); chatViewModel.forgetConversationLocally() }, chatState.mode, chatViewModel::setMode)
+                ChatScreen(chatState, chatViewModel::updateDraft, chatViewModel::sendMessage, chatViewModel::clearConversation, chatViewModel::cancelRequest, chatViewModel::retryLastMessage, { navController.popBackStack() }, signedIn, authError, { authManager.login(false) }, { authManager.login(true) }, { authManager.logout(); chatViewModel.forgetConversationLocally() }, chatState.mode, chatViewModel::setMode, { navController.navigate(PESRoutes.MEMORY) })
+            }
+            composable(PESRoutes.MEMORY) {
+                MemoryScreen(
+                    store = memoryStore,
+                    extractor = memoryExtractor,
+                    conversationId = chatState.conversationId,
+                    sourceMessageIds = chatState.messages.map { it.id }.filter(String::isNotBlank),
+                    onBack = { navController.popBackStack() }
+                )
             }
             composable(PESRoutes.LIFE) { LifeScreen() }
             composable(PESRoutes.PROGRESS) { ProgressScreen() }

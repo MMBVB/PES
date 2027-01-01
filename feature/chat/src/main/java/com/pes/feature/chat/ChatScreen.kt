@@ -58,7 +58,8 @@ fun ChatScreen(
     onRegister: () -> Unit,
     onLogout: () -> Unit,
     selectedMode: String,
-    onModeChange: (String) -> Unit
+    onModeChange: (String) -> Unit,
+    onOpenMemory: () -> Unit
 ) {
     val listState = rememberLazyListState()
     LaunchedEffect(state.messages.size) { if (state.messages.isNotEmpty()) listState.animateScrollToItem(state.messages.lastIndex) }
@@ -74,6 +75,7 @@ fun ChatScreen(
                 Text("گفت‌وگو با PES", color = PESColors.SoftWhite, style = MaterialTheme.typography.titleLarge)
                 Text(state.connectionLabel, color = PESColors.WarmSand, style = MaterialTheme.typography.labelSmall)
             }
+            TextButton(onClick = onOpenMemory) { Text("حافظه", color = PESColors.SoftTeal) }
             IconButton(onClick = onClear, enabled = state.messages.isNotEmpty()) {
                 Icon(Icons.Filled.DeleteOutline, "پاک‌کردن گفت‌وگو", tint = PESColors.TextSecondary)
             }
