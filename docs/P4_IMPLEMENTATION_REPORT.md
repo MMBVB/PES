@@ -2,7 +2,7 @@
 
 **Authority:** PES Master Blueprint 1.0, P4 — Memory v1, with ADR-021 and ADR-022 constraints.
 **Snapshot:** 2027-01-01
-**Status:** Core implementation is present; P4 is **not accepted** until connected Android tests, persistence/migration/security evidence and final acceptance review pass.
+**Status:** Core implementation and additional key-loss/schema-preservation hardening are present; P4 remains **not accepted** until the latest connected Android emulator run and final evidence review pass.
 **Scope boundary:** P4 only. P5 Life OS, local model runtime, agent execution and later phases are not included.
 
 ## 1. Authoritative P4 scope
@@ -43,7 +43,7 @@ P4 is not automatic training, silent learning, a local LLM runtime, or a Life OS
 - Backend parser tests cover safe candidate extraction, sensitive/forged-source rejection, deduplication, malformed output and prompt-injection-resistant transcript framing.
 - Backend API tests cover owner-scoped source selection, approval gating (stored=false), forged source rejection, duplicate source rejection and authentication.
 - Android instrumentation test source covers memory screen extraction/approval/edit/delete and opt-in switch.
-- Android instrumentation test source covers approval gating, encrypted-at-rest content, persistence across store instances, edit/delete, export filtering, deduplication, retention, dispute lifecycle, provenance, unknown schema fail-closed and ciphertext tamper rejection.
+- Android instrumentation test source covers approval gating (candidate is not retrievable before approval), encrypted-at-rest content, persistence across store instances, edit/delete, export filtering, deduplication, retention, dispute lifecycle, provenance, unknown-schema byte preservation, missing-KeyStore-key fail-closed behavior without key recreation or ciphertext modification, and ciphertext tamper rejection.
 - Source tests are not evidence of runtime execution until the emulator job passes.
 
 ## 4. Remaining acceptance work
@@ -53,14 +53,14 @@ P4 is not automatic training, silent learning, a local LLM runtime, or a Life OS
 | Domain lifecycle | Implemented | Connected Android test execution and transition edge cases |
 | Candidate extraction | Implemented | CI integration run with deterministic provider; real provider quality remains separate and must not cost money |
 | Explicit approval | Implemented | Passing UI test proving candidate unavailable to retrieval before approval |
-| Encrypted persistence | Implemented | Passing emulator test, process restart, key invalidation and file corruption checks |
+| Encrypted persistence | Implemented; missing-key path hardened | Passing emulator execution, process restart and AndroidKeyStore hardware/device invalidation behavior |
 | Relevant retrieval | Implemented | Ranking, scope, character budget, account switch and opt-in context tests |
 | Edit/correct | Implemented | Verify provenance and last-confirmed semantics under UI tests |
 | Delete | Implemented | Verify all primary/derived data is invalidated; no persistent secondary index currently exists |
 | Export | Implemented | Validate export schema, explicit sharing and no implicit file/network write |
 | Privacy | Partial | Expand sensitive-data tests; review logs, Android backup behavior and data retention |
-| Migration | Incomplete | Define and test versioned migration/rollback. Current schema mismatch fails closed; it does not migrate |
-| UX/accessibility | Partial | Verify RTL, loading/error/empty states, TalkBack labels and busy-state interaction |
+| Schema evolution | Policy defined for v1 baseline | v1 is the first persisted schema; no older on-device schema exists to migrate. Unknown/future versions fail closed and remain byte-for-byte unchanged. A future schema change must add an explicit version-to-version migration, validate into a separate AtomicFile transaction, preserve the original until commit, and test rollback/failure before rollout. |
+| UX/accessibility | Partial | Verify RTL, TalkBack labels and busy-state interaction; storage errors no longer masquerade as an empty store |
 | Account isolation | Implemented in source | Passing multi-account namespace/store tests and stale-context clearing on logout/account switch |
 
 ## 5. Known limitations and design boundaries
@@ -68,7 +68,7 @@ P4 is not automatic training, silent learning, a local LLM runtime, or a Life OS
 - No automatic background extraction or silent upload is implemented.
 - Extraction requires a configured backend/provider. With no provider configured, the app must show an honest failure; local inference is a later LI phase.
 - The CI deterministic provider is protocol test infrastructure, not evidence of real AI extraction quality.
-- The current local schema is versioned but fail-closed on unknown versions. A migration/rollback policy and tests remain required.
+- Schema v1 is the initial persisted format; there is no legacy v0 format in this repository. Unknown/future versions fail closed and are preserved byte-for-byte. No destructive auto-reset or speculative migration is allowed. A future version must ship a tested, atomic, rollback-safe migration before writing the new schema.
 - No cloud memory sync, embeddings, semantic vector search or local model is added.
 - Memory context is user opt-in. The opt-in state resets with account namespace changes; tests must verify no previous account context leaks.
 - Android backup/restore behavior for encrypted memory files and Keystore key invalidation needs explicit review.
@@ -76,7 +76,7 @@ P4 is not automatic training, silent learning, a local LLM runtime, or a Life OS
 
 ## 6. P4 exit gate
 
-P4 can be accepted only after all backend and Android unit tests pass on the same latest commit; both connected Android instrumentation tasks pass; approval/retrieval, persistence, encryption, deletion, account isolation and opt-in context tests pass; migration policy/tests are implemented; security review confirms backup/key invalidation/log redaction/deletion; and all status documents contain identical commit-specific evidence.
+P4 can be accepted only after all backend and Android unit tests pass on the same latest commit; both connected Android instrumentation tasks pass; approval/retrieval, persistence, encryption, deletion, account isolation and opt-in context tests pass; schema-evolution policy and preservation tests are implemented; security review confirms backup/key-loss behavior/log redaction/deletion; and all status documents contain identical commit-specific evidence.
 
 ## 7. P5 scope recovered from Master Blueprint
 
