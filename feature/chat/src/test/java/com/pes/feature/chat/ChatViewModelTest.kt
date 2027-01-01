@@ -25,7 +25,7 @@ class ChatViewModelTest {
         var lastMemoryContext: List<String> = emptyList()
         val clientMessageIds = mutableListOf<String?>()
         var historyItems: List<BackendMessage> = emptyList()
-        override fun stream(message: String, conversationId: String?, mode: String, clientMessageId: String?, memoryContext: List<String>) = flow {
+        override fun stream(message: String, conversationId: String?, mode: String, clientMessageId: String?, memoryContext: List<String>): kotlinx.coroutines.flow.Flow<ChatBackendEvent> = flow {
             lastMessage = message; lastConversation = conversationId; lastMode = mode; lastMemoryContext = memoryContext
             clientMessageIds += clientMessageId
             events().forEach { emit(it) }
