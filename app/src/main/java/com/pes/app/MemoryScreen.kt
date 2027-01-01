@@ -15,6 +15,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,8 @@ import com.pes.core.memory.MemoryItem
 import com.pes.core.memory.MemoryStatus
 import com.pes.feature.chat.MemoryCandidateExtractor
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.content.Intent
 
 @Composable
@@ -42,11 +45,18 @@ fun MemoryScreen(
     val context = LocalContext.current
     var memoryItems by remember { mutableStateOf(store.list()) }
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null)}
     var editingId by remember { mutableStateOf<String?>(null) }
     var editText by remember { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<MemoryItem?>(null) }
-    fun refresh() { memoryItems = store.list() }
+    suspend fun refresh() { memoryItems = withContext(Dispatchers.IO) { store.list() } }
+    LaunchedEffect(store) {
+        loading = true
+        try { refresh() } catch (failure: Exception) {
+            error = failure.message ?: "خواندن حافظه ناموفق بود."
+        } finally { loading = false }
+    }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -56,14 +66,21 @@ fun MemoryScreen(
         Text("هیچ پیشنهادی بدون تأیید تو به حافظه قطعی تبدیل نمی‌شود. اطلاعات حساس به‌صورت پیش‌فرض رد می‌شوند.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = {
-                val export = store.exportConfirmedJson()
-                val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = "application/json"
-                    putExtra(Intent.EXTRA_SUBJECT, "PES memory export")
-                    putExtra(Intent.EXTRA_TEXT, export)
+                scope.launch {
+                    busy = true
+                    try {
+                        val export = withContext(Dispatchers.IO) { store.exportConfirmedJson() }
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/json"
+                            putExtra(Intent.EXTRA_SUBJECT, "PES memory export")
+                            putExtra(Intent.EXTRA_TEXT, export)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "خروجی حافظه PES"))
+                    } catch (failure: Exception) {
+                        error = failure.message ?: "خروجی گرفتن ناموفق بود."
+                    } finally { busy = false }
                 }
-                context.startActivity(Intent.createChooser(intent, "خروجی حافظه PES"))
-            }, enabled = memoryItems.any { it.status == MemoryStatus.CONFIRMED }) {
+            }, enabled = !busy && memoryItems.any { it.status == MemoryStatus.CONFIRMED }) {
                 Text("خروجی امن JSON")
             }
         }
@@ -73,20 +90,32 @@ fun MemoryScreen(
                 scope.launch {
                     busy = true
                     error = null
-                    extractor.extract(conversationId!!, sourceMessageIds)
-                        .onSuccess { candidates ->
-                            candidates.forEach { candidate ->
-                                runCatching { store.addCandidate(candidate) }
-                            }
-                            refresh()
-                        }
-                        .onFailure { error = it.message ?: "استخراج پیشنهادها ناموفق بود." }
-                    busy = false
+                    try {
+                        val result = extractor.extract(conversationId!!, sourceMessageIds)
+                        result.fold(
+                            onSuccess = { candidates ->
+                                val (added, refreshed) = withContext(Dispatchers.IO) {
+                                    var count = 0
+                                    candidates.forEach { candidate ->
+                                        if (runCatching { store.addCandidate(candidate) }.getOrDefault(false)) count++
+                                    }
+                                    count to store.list()
+                                }
+                                memoryItems = refreshed
+                                if (candidates.isNotEmpty() && added == 0) error = "پیشنهاد تازه‌ای وجود نداشت؛ موارد تکراری ذخیره نشدند."
+                            },
+                            onFailure = { error = it.message ?: "استخراج پیشنهادها ناموفق بود." }
+                        )
+                    } catch (failure: Exception) {
+                        error = failure.message ?: "استخراج پیشنهادها ناموفق بود."
+                    } finally { busy = false }
                 }
             }
         ) { Text(if (busy) "در حال بررسی گفت‌وگو…" else "پیشنهاد حافظه از گفت‌وگوی فعلی") }
         if (conversationId.isNullOrBlank()) Text("برای استخراج، ابتدا یک گفت‌وگوی ثبت‌شده با PES انجام بده.")
         error?.let { Text("خطا: $it") }
+        if (loading) Text("در حال بارگذاری حافظه…")
+        if (!loading && memoryItems.isEmpty()) Text("هنوز حافظه‌ای ثبت نشده است.")
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Text("پیشنهادهای در انتظار تأیید") }
             items(memoryItems.filter { it.status == MemoryStatus.CANDIDATE }, key = { it.id }) { item ->
@@ -102,9 +131,15 @@ fun MemoryScreen(
                 MemoryCard(item = item, editing = isEditing, editText = if (isEditing) editText else item.content,
                     onEditText = { editText = it },
                     onSave = {
-                        store.edit(item.id, editText)
-                        editingId = null
-                        refresh()
+                        scope.launch {
+                            busy = true
+                            try {
+                                withContext(Dispatchers.IO) { store.edit(item.id, editText) }
+                                editingId = null
+                                refresh()
+                            } catch (failure: Exception) { error = failure.message ?: "ویرایش حافظه ناموفق بود." }
+                            finally { busy = false }
+                        }
                     },
                     onApprove = {},
                     onDelete = { pendingDelete = item },
@@ -119,10 +154,18 @@ fun MemoryScreen(
             text = { Text("این عملیات قابل بازگشت نیست. محتوای انتخاب‌شده از حافظه محلی PES حذف می‌شود.") },
             confirmButton = {
                 TextButton(onClick = {
-                    if (item.status == MemoryStatus.CANDIDATE) store.reject(item.id) else store.delete(item.id)
-                    pendingDelete = null
-                    refresh()
-                }) { Text("حذف") }
+                    scope.launch {
+                        busy = true
+                        try {
+                            withContext(Dispatchers.IO) {
+                                if (item.status == MemoryStatus.CANDIDATE) store.reject(item.id) else store.delete(item.id)
+                            }
+                            pendingDelete = null
+                            refresh()
+                        } catch (failure: Exception) { error = failure.message ?: "حذف حافظه ناموفق بود." }
+                        finally { busy = false }
+                    }
+                }, enabled = !busy) { Text("حذف") }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) { Text("انصراف") }

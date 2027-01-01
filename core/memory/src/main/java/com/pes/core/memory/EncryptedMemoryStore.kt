@@ -31,13 +31,63 @@ class EncryptedMemoryStore(
     fun pendingCandidates(): List<MemoryItem> =
         list().filter { it.status == MemoryStatus.CANDIDATE }.sortedByDescending { it.createdAtEpochMs }
 
-    fun confirmedMemories(): List<MemoryItem> =
-        list().filter { it.status == MemoryStatus.CONFIRMED }.sortedByDescending { it.updatedAtEpochMs }
+    fun confirmedMemories(now: Long = System.currentTimeMillis()): List<MemoryItem> = synchronized(lock) {
+        val all = readAll()
+        val updated = all.map { item ->
+            if (item.status == MemoryStatus.CONFIRMED && isExpired(item, now)) item.copy(status = MemoryStatus.EXPIRED, updatedAtEpochMs = now)
+            else item
+        }
+        if (updated != all) writeAll(updated)
+        updated.filter { it.status == MemoryStatus.CONFIRMED }.sortedByDescending { it.updatedAtEpochMs }
+    }
 
-    fun addCandidate(item: MemoryItem) = synchronized(lock) {
+    fun expireDue(now: Long = System.currentTimeMillis()): Int = synchronized(lock) {
+        val all = readAll()
+        var count = 0
+        val updated = all.map { item ->
+            if (item.status == MemoryStatus.CONFIRMED && isExpired(item, now)) {
+                count++
+                item.copy(status = MemoryStatus.EXPIRED, updatedAtEpochMs = now)
+            } else item
+        }
+        if (count > 0) writeAll(updated)
+        count
+    }
+
+    fun markDisputed(id: String, now: Long = System.currentTimeMillis()): MemoryItem = synchronized(lock) {
+        val all = readAll()
+        val index = all.indexOfFirst { it.id == id }
+        require(index >= 0) { "Memory not found." }
+        require(all[index].status == MemoryStatus.CONFIRMED) { "Only confirmed memories can be disputed." }
+        val value = all[index].copy(status = MemoryStatus.DISPUTED, updatedAtEpochMs = now)
+        writeAll(all.toMutableList().also { it[index] = value })
+        value
+    }
+
+    fun resolveDispute(id: String, confirmed: Boolean, now: Long = System.currentTimeMillis()): MemoryItem = synchronized(lock) {
+        val all = readAll()
+        val index = all.indexOfFirst { it.id == id }
+        require(index >= 0) { "Memory not found." }
+        require(all[index].status == MemoryStatus.DISPUTED) { "Memory is not disputed." }
+        val value = all[index].copy(
+            status = if (confirmed) MemoryStatus.CONFIRMED else MemoryStatus.EXPIRED,
+            lastConfirmedAtEpochMs = if (confirmed) now else all[index].lastConfirmedAtEpochMs,
+            updatedAtEpochMs = now
+        )
+        writeAll(all.toMutableList().also { it[index] = value })
+        value
+    }
+
+    fun addCandidate(item: MemoryItem): Boolean = synchronized(lock) {
         require(item.status == MemoryStatus.CANDIDATE)
-        require(readAll().none { it.id == item.id }) { "Memory ID already exists." }
-        writeAll(readAll() + item)
+        val all = readAll()
+        require(all.none { it.id == item.id }) { "Memory ID already exists." }
+        val normalized = normalizeContent(item.content)
+        if (all.any { it.category == item.category && it.status != MemoryStatus.EXPIRED && normalizeContent(it.content) == normalized }) {
+            return@synchronized false
+        }
+        writeAll(all + item)
+        true
     }
 
     fun approve(id: String, now: Long = System.currentTimeMillis()): MemoryItem = synchronized(lock) {
@@ -83,6 +133,19 @@ class EncryptedMemoryStore(
         }
         return result
     }
+
+    private fun isExpired(item: MemoryItem, now: Long): Boolean {
+        val anchor = item.lastConfirmedAtEpochMs ?: item.createdAtEpochMs
+        val retentionMs = when (item.retention) {
+            MemoryRetention.UNTIL_DELETED -> return false
+            MemoryRetention.SIX_MONTHS -> SIX_MONTHS_MS
+            MemoryRetention.ONE_YEAR -> ONE_YEAR_MS
+        }
+        return now >= anchor && now - anchor >= retentionMs
+    }
+
+    private fun normalizeContent(value: String): String =
+        value.trim().lowercase().replace(Regex("\\s+"), " ")
 
     private fun readAll(): List<MemoryItem> {
         if (!file.baseFile.exists()) return emptyList()
@@ -201,5 +264,7 @@ class EncryptedMemoryStore(
         private const val TAG_BITS = 128
         private const val TAG_BYTES = 16
         private const val SCHEMA_VERSION = 1
+        private const val SIX_MONTHS_MS = 183L * 24 * 60 * 60 * 1000
+        private const val ONE_YEAR_MS = 365L * 24 * 60 * 60 * 1000
     }
 }

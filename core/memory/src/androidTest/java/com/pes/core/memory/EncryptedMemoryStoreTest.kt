@@ -71,6 +71,45 @@ class EncryptedMemoryStoreTest {
         assertEquals(1, org.json.JSONObject(exported).getJSONArray("memories").length())
     }
 
+    @Test fun duplicateCandidateContentIsNotStoredTwice() {
+        val repo = store("pes.test.memory.dedupe")
+        assertTrue(repo.addCandidate(candidate("m-dedupe-1")))
+        assertFalse(repo.addCandidate(candidate("m-dedupe-2").copy(content = "  learn   SOFTWARE engineering ")))
+        assertEquals(1, repo.pendingCandidates().size)
+    }
+
+    @Test fun retentionExpiresConfirmedMemoryAndSearchStopsReturningIt() {
+        val repo = store("pes.test.memory.retention")
+        val created = 1_000L
+        repo.addCandidate(candidate("m-expire").copy(createdAtEpochMs = created, retention = MemoryRetention.SIX_MONTHS))
+        repo.approve("m-expire", now = created)
+        val expiryTime = created + 183L * 24 * 60 * 60 * 1000
+        assertEquals(1, repo.expireDue(expiryTime))
+        assertTrue(repo.search("software", limit = 5).isEmpty())
+        assertEquals(MemoryStatus.EXPIRED, repo.list().single().status)
+    }
+
+    @Test fun disputedMemoryMustBeExplicitlyResolved() {
+        val repo = store("pes.test.memory.disputed")
+        repo.addCandidate(candidate("m-disputed"))
+        repo.approve("m-disputed", now = 100L)
+        repo.markDisputed("m-disputed", now = 200L)
+        assertTrue(repo.search("software").isEmpty())
+        repo.resolveDispute("m-disputed", confirmed = true, now = 300L)
+        assertEquals(1, repo.search("software").size)
+    }
+
+    @Test fun editingPreservesProvenanceAndUpdatesTimestamp() {
+        val repo = store("pes.test.memory.provenance")
+        repo.addCandidate(candidate("m-provenance"))
+        repo.approve("m-provenance", now = 100L)
+        val edited = repo.edit("m-provenance", "A corrected goal", now = 200L)
+        assertEquals("conversation-1", edited.sourceConversationId)
+        assertEquals(listOf("message-1"), edited.sourceMessageIds)
+        assertEquals(100L, edited.lastConfirmedAtEpochMs)
+        assertEquals(200L, edited.updatedAtEpochMs)
+    }
+
     @Test fun modifiedCiphertextIsRejected() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val repo = store("pes.test.memory.tamper")
