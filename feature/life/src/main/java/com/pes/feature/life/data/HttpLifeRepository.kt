@@ -66,7 +66,8 @@ class HttpLifeRepository(
     }
 
     private fun encoded(value: String) = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
-    private fun JSONObject.putNullable(key: String, value: String?) { put(key, value ?: JSONObject.NULL) }
+    private fun JSONObject.putNullable(key: String, value: String?): JSONObject =
+        apply { put(key, value ?: JSONObject.NULL) }
     private fun JSONObject.stringOrNull(key: String): String? =
         if (isNull(key)) null else optString(key).takeIf(String::isNotBlank)
 
