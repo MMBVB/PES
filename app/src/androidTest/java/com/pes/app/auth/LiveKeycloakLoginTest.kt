@@ -44,19 +44,19 @@ class LiveKeycloakLoginTest {
         val usernameSelector = By.res("username")
         val passwordSelector = By.res("password")
         val usernameField = device.wait(Until.findObject(usernameSelector), TimeUnit.SECONDS.toMillis(45))
-            ?: device.wait(Until.findObject(By.clazz("android.widget.EditText").index(0)), TimeUnit.SECONDS.toMillis(10))
+            ?: device.wait(Until.findObject(By.clazz("android.widget.EditText").instance(0)), TimeUnit.SECONDS.toMillis(10))
         assertNotNull("Keycloak username field did not appear", usernameField)
         usernameField!!.setText(username)
 
         val passwordField = device.wait(Until.findObject(passwordSelector), TimeUnit.SECONDS.toMillis(10))
-            ?: device.wait(Until.findObject(By.clazz("android.widget.EditText").index(1)), TimeUnit.SECONDS.toMillis(10))
+            ?: device.wait(Until.findObject(By.clazz("android.widget.EditText").instance(1)), TimeUnit.SECONDS.toMillis(10))
         assertNotNull("Keycloak password field did not appear; visible UI: ${device.dumpWindowHierarchy("/sdcard/pes-keycloak-login-window.xml")}", passwordField)
         passwordField!!.setText(password)
 
         val submit = device.wait(Until.findObject(By.res("kc-login")), TimeUnit.SECONDS.toMillis(10))
             ?: device.wait(Until.findObject(By.text("Sign In")), TimeUnit.SECONDS.toMillis(5))
             ?: device.wait(Until.findObject(By.text("Sign in")), TimeUnit.SECONDS.toMillis(5))
-        assertNotNull("Keycloak sign-in button did not appear; visible UI: ${device.dumpWindowHierarchy()}", submit)
+        assertNotNull("Keycloak sign-in button did not appear; visible UI: ${device.dumpWindowHierarchy("/sdcard/pes-keycloak-login-window.xml")}", submit)
         submit!!.click()
 
         composeRule.waitUntil(60_000) {
