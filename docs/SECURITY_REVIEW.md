@@ -25,6 +25,7 @@
 - OIDC verifier validates signature/JWKS, issuer, audience, expiry, issued-at and subject; the verified subject is used for owner scoping.
 - Static test authentication is forbidden in production configuration.
 - Provider endpoint validation requires HTTPS and rejects localhost, embedded credentials, query strings, fragments and malformed URLs before credentials are attached.
+- Outside isolated test mode, chat and memory extraction fail closed unless the selected model is explicitly listed in PES_FREE_MODELS (which must be a subset of PES_ALLOWED_MODELS). A configured API key alone does not authorize an upstream request; the checked-in allow-list is empty.
 - Provider keys are read by the backend from environment configuration and are not intended for Android or repository storage.
 - Request schemas are bounded; provider errors are mapped to stable codes; message content and authorization headers are not intended to be logged.
 - Conversation deletion removes both message rows and request-claim rows for the authenticated owner/conversation.
