@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -65,7 +67,7 @@ fun MemoryScreen(
         } finally { loading = false }
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("حافظه شخصی PES")
             TextButton(onClick = onBack) { Text("بازگشت") }
@@ -135,7 +137,7 @@ fun MemoryScreen(
         error?.let { Text("خطا: $it") }
         if (loading) Text("در حال بارگذاری حافظه…")
         if (!loading && error == null && memoryItems.isEmpty()) Text("هنوز حافظه‌ای ثبت نشده است.")
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Text("پیشنهادهای در انتظار تأیید") }
             items(memoryItems.filter { it.status == MemoryStatus.CANDIDATE }, key = { it.id }) { item ->
                 MemoryCard(item = item, editing = false, editText = "", onEditText = {},
