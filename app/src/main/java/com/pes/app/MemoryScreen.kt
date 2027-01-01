@@ -146,13 +146,46 @@ fun MemoryScreen(
                                 withContext(Dispatchers.IO) { store.edit(item.id, editText) }
                                 editingId = null
                                 refresh()
-                            } catch (failure: Exception) { error = failure.message ?: "ویرایش حافظه ناموفق بود." }
+                            } catch (failure: CancellationException) { throw failure }
+                            catch (failure: Exception) { error = failure.message ?: "ویرایش حافظه ناموفق بود." }
                             finally { busy = false }
                         }
                     },
                     onApprove = {},
                     onDelete = { pendingDelete = item },
-                    onStartEdit = { editingId = item.id; editText = item.content })
+                    onStartEdit = { editingId = item.id; editText = item.content },
+                    onDispute = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                withContext(Dispatchers.IO) { store.markDisputed(item.id) }
+                                refresh()
+                            } catch (failure: CancellationException) { throw failure }
+                            catch (failure: Exception) { error = failure.message ?: "ثبت اختلاف ناموفق بود." }
+                            finally { busy = false }
+                        }
+                    })
+            }
+            item { Text("حافظه‌های مورد اختلاف") }
+            items(memoryItems.filter { it.status == MemoryStatus.DISPUTED }, key = { it.id }) { item ->
+                MemoryCard(item = item, editing = false, editText = item.content, onEditText = {},
+                    onSave = {}, onApprove = {}, onDelete = { pendingDelete = item }, onStartEdit = {},
+                    onResolve = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                withContext(Dispatchers.IO) { store.resolveDispute(item.id, confirmed = true) }
+                                refresh()
+                            } catch (failure: CancellationException) { throw failure }
+                            catch (failure: Exception) { error = failure.message ?: "حل اختلاف ناموفق بود." }
+                            finally { busy = false }
+                        }
+                    })
+            }
+            item { Text("حافظه‌های منقضی‌شده") }
+            items(memoryItems.filter { it.status == MemoryStatus.EXPIRED }, key = { it.id }) { item ->
+                MemoryCard(item = item, editing = false, editText = item.content, onEditText = {},
+                    onSave = {}, onApprove = {}, onDelete = { pendingDelete = item }, onStartEdit = {})
             }
         }
     }
@@ -192,7 +225,9 @@ private fun MemoryCard(
     onSave: () -> Unit,
     onApprove: () -> Unit,
     onDelete: () -> Unit,
-    onStartEdit: () -> Unit
+    onStartEdit: () -> Unit,
+    onDispute: () -> Unit = {},
+    onResolve: () -> Unit = {}
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -203,6 +238,8 @@ private fun MemoryCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (item.status == MemoryStatus.CANDIDATE) Button(onClick = onApprove) { Text("تأیید") }
                 if (item.status == MemoryStatus.CONFIRMED && !editing) TextButton(onClick = onStartEdit) { Text("ویرایش") }
+                if (item.status == MemoryStatus.CONFIRMED && !editing) TextButton(onClick = onDispute) { Text("مورد اختلاف") }
+                if (item.status == MemoryStatus.DISPUTED) Button(onClick = onResolve) { Text("تأیید مجدد") }
                 if (editing) Button(onClick = onSave, enabled = editText.isNotBlank()) { Text("ذخیره") }
                 TextButton(onClick = onDelete) { Text(if (item.status == MemoryStatus.CANDIDATE) "رد" else "حذف") }
             }
