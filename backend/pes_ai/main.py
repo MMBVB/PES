@@ -12,7 +12,7 @@ from .schemas import ChatRequest, ChatResponse, Usage, MemoryExtractionRequest
 from .security import SlidingWindowLimiter, authenticate, safe_error_code, validate_provider_url
 from .storage import ConversationStore, assistant_idempotency_key
 from .oidc import OidcVerifier
-from .memory import build_extraction_messages, parse_memory_candidates
+from .memory import build_extraction_messages, parse_memory_candidates\nfrom .life import LIFE_KINDS, LifeRecordError, LifeStore\nfrom pydantic import BaseModel, ConfigDict
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("pes.ai")
@@ -352,3 +352,80 @@ async def extract_memory_candidates(request: MemoryExtractionRequest, authorizat
         "requires_user_approval": True,
         "stored": False,
     }
+
+
+# P5 Life OS storage shares the configured SQLite database but uses a separate
+# owner-scoped table and independent entity namespace.
+life_store = LifeStore(settings.database_path)
+
+
+class LifeRecordBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    data: dict
+
+
+@app.get("/v1/life/{kind}")
+async def list_life_records(kind: str, limit: int = 100, offset: int = 0,
+                            authorization: str | None = Header(default=None)):
+    owner = await owner_from_header(authorization)
+    limiter.check(owner)
+    try:
+        records = life_store.list(owner, kind, limit=limit, offset=offset)
+    except LifeRecordError as exc:
+        raise HTTPException(status_code=422, detail={"code": str(exc)})
+    return {"kind": kind, "records": records, "limit": limit, "offset": offset}
+
+
+@app.post("/v1/life/{kind}", status_code=201)
+async def create_life_record(kind: str, body: LifeRecordBody,
+                             authorization: str | None = Header(default=None)):
+    owner = await owner_from_header(authorization)
+    limiter.check(owner)
+    try:
+        record = life_store.save(owner, kind, body.data)
+    except LifeRecordError as exc:
+        raise HTTPException(status_code=422, detail={"code": str(exc)})
+    return record
+
+
+@app.get("/v1/life/{kind}/{record_id}")
+async def get_life_record(kind: str, record_id: str,
+                          authorization: str | None = Header(default=None)):
+    owner = await owner_from_header(authorization)
+    limiter.check(owner)
+    try:
+        record = life_store.get(owner, kind, record_id)
+    except LifeRecordError as exc:
+        raise HTTPException(status_code=422, detail={"code": str(exc)})
+    if record is None:
+        raise HTTPException(status_code=404, detail={"code": "life_record_not_found"})
+    return record
+
+
+@app.put("/v1/life/{kind}/{record_id}")
+async def update_life_record(kind: str, record_id: str, body: LifeRecordBody,
+                             authorization: str | None = Header(default=None)):
+    owner = await owner_from_header(authorization)
+    limiter.check(owner)
+    try:
+        existing = life_store.get(owner, kind, record_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail={"code": "life_record_not_found"})
+        record = life_store.save(owner, kind, body.data, record_id)
+    except LifeRecordError as exc:
+        raise HTTPException(status_code=422, detail={"code": str(exc)})
+    return record
+
+
+@app.delete("/v1/life/{kind}/{record_id}", status_code=204)
+async def delete_life_record(kind: str, record_id: str,
+                             authorization: str | None = Header(default=None)):
+    owner = await owner_from_header(authorization)
+    limiter.check(owner)
+    try:
+        deleted = life_store.delete(owner, kind, record_id)
+    except LifeRecordError as exc:
+        raise HTTPException(status_code=422, detail={"code": str(exc)})
+    if not deleted:
+        raise HTTPException(status_code=404, detail={"code": "life_record_not_found"})
+    return Response(status_code=204)
