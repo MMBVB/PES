@@ -54,7 +54,10 @@ fun MemoryScreen(
     var editingId by remember { mutableStateOf<String?>(null) }
     var editText by remember { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<MemoryItem?>(null) }
-    suspend fun refresh() { memoryItems = withContext(Dispatchers.IO) { store.list() } }
+    suspend fun refresh() {
+        memoryItems = withContext(Dispatchers.IO) { store.list() }
+        error = null
+    }
     LaunchedEffect(store) {
         loading = true
         try { refresh() } catch (failure: CancellationException) { throw failure } catch (failure: Exception) {
@@ -131,7 +134,7 @@ fun MemoryScreen(
         Text("با اشتراک‌گذاری خروجی، محتوای حافظه در اختیار برنامه مقصد قرار می‌گیرد؛ رمزنگاری و نگهداری در آن برنامه تحت کنترل PES نیست.")
         error?.let { Text("خطا: $it") }
         if (loading) Text("در حال بارگذاری حافظه…")
-        if (!loading && memoryItems.isEmpty()) Text("هنوز حافظه‌ای ثبت نشده است.")
+        if (!loading && error == null && memoryItems.isEmpty()) Text("هنوز حافظه‌ای ثبت نشده است.")
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Text("پیشنهادهای در انتظار تأیید") }
             items(memoryItems.filter { it.status == MemoryStatus.CANDIDATE }, key = { it.id }) { item ->
