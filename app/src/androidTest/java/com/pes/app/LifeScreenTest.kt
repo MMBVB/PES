@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.Role
@@ -39,14 +40,29 @@ class LifeScreenTest {
         }
         composeRule.onNodeWithText("آماده‌سازی PES").assertExists()
 
+        composeRule.onNodeWithContentDescription("ویرایش وظیفه").performClick()
+        composeRule.onNodeWithText("عنوان وظیفه").performTextClearance()
+        composeRule.onNodeWithText("عنوان وظیفه").performTextInput("آماده‌سازی نسخه بعدی PES")
+        composeRule.onNodeWithText("ذخیره تغییرات").performClick()
+        composeRule.waitUntil(5_000) {
+            runBlocking { repository.listTasks().any { it.title == "آماده‌سازی نسخه بعدی PES" } }
+        }
+        composeRule.onNodeWithText("آماده‌سازی نسخه بعدی PES").assertExists()
+
         composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).performClick()
         composeRule.waitUntil(5_000) {
             runBlocking { repository.listTasks().any { it.status == TaskStatus.DONE } }
         }
 
         composeRule.onNodeWithContentDescription("حذف وظیفه").performClick()
+        composeRule.onNodeWithText("حذف وظیفه؟").assertExists()
+        composeRule.onNodeWithText("انصراف").performClick()
+        composeRule.onNodeWithText("آماده‌سازی نسخه بعدی PES").assertExists()
+
+        composeRule.onNodeWithContentDescription("حذف وظیفه").performClick()
+        composeRule.onNodeWithText("حذف").performClick()
         composeRule.waitUntil(5_000) { runBlocking { repository.listTasks().isEmpty() } }
-        composeRule.onNodeWithText("آماده‌سازی PES").assertDoesNotExist()
+        composeRule.onNodeWithText("آماده‌سازی نسخه بعدی PES").assertDoesNotExist()
     }
 }
 
