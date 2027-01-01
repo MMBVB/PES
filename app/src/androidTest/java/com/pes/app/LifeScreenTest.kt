@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.Role
@@ -21,6 +22,45 @@ import kotlinx.coroutines.runBlocking
 
 class LifeScreenTest {
     @get:Rule val composeRule = createComposeRule()
+
+    @Test
+    fun lifeAreaCanBeCreatedEditedAndDeletedWithConfirmation() {
+        val repository = FakeLifeRepository()
+        composeRule.setContent {
+            PESTheme {
+                LifeScreen(repository = repository, signedIn = true, onLogin = {})
+            }
+        }
+
+        composeRule.onNodeWithText("حوزه‌ها").performClick()
+        composeRule.onNodeWithText("حوزه جدید").performClick()
+        composeRule.onNodeWithText("نام حوزه").performTextInput("یادگیری")
+        composeRule.onNodeWithText("توضیحات").performTextInput("رشد مهارت‌های فنی")
+        composeRule.onNodeWithText("ذخیره").performClick()
+        composeRule.waitUntil(5_000) {
+            runBlocking { repository.listAreas().any { it.title == "یادگیری" } }
+        }
+        composeRule.onNodeWithText("یادگیری").assertExists()
+
+        composeRule.onNodeWithContentDescription("ویرایش حوزه").performClick()
+        composeRule.onNodeWithText("نام حوزه").performTextClearance()
+        composeRule.onNodeWithText("نام حوزه").performTextInput("مهندسی نرم‌افزار")
+        composeRule.onNodeWithText("ذخیره").performClick()
+        composeRule.waitUntil(5_000) {
+            runBlocking { repository.listAreas().any { it.title == "مهندسی نرم‌افزار" } }
+        }
+        composeRule.onNodeWithText("مهندسی نرم‌افزار").assertExists()
+
+        composeRule.onNodeWithContentDescription("حذف حوزه").performClick()
+        composeRule.onNodeWithText("حذف حوزه؟").assertExists()
+        composeRule.onNodeWithText("انصراف").performClick()
+        composeRule.onNodeWithText("مهندسی نرم‌افزار").assertExists()
+
+        composeRule.onNodeWithContentDescription("حذف حوزه").performClick()
+        composeRule.onNodeWithText("حذف").performClick()
+        composeRule.waitUntil(5_000) { runBlocking { repository.listAreas().isEmpty() } }
+        composeRule.onNodeWithText("مهندسی نرم‌افزار").assertDoesNotExist()
+    }
 
     @Test
     fun taskCanBeCreatedCompletedAndDeletedThroughRepository() {
