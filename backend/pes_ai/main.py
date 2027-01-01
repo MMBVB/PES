@@ -69,8 +69,12 @@ def provider_is_configured(selected_provider, model: str | None = None) -> bool:
     """Fail closed unless a non-test model is explicitly approved as zero-cost."""
     if getattr(selected_provider, "test_only", False):
         return settings.environment == "test" and __import__("os").getenv("PES_TEST_FAKE_PROVIDER", "").strip().lower() == "true"
-    if settings.environment != "test" and (model is None or model not in settings.free_models):
-        return False
+    if settings.environment != "test":
+        if model is None or model not in settings.free_models:
+            return False
+        expected_provider = (settings.model_provider_routes or {}).get(model, orchestrator.registry.provider.name)
+        if selected_provider.name != expected_provider:
+            return False
     if selected_provider is orchestrator.registry.provider:
         return bool(settings.provider_api_key)
     return bool(getattr(selected_provider, "api_key", None))
