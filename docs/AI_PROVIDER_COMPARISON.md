@@ -1,54 +1,71 @@
-# AI Provider Comparison — Zero-Cost Gate
+# PES AI Provider Comparison
 
 **Research snapshot:** 2027-01-01  
-**Policy:** No paid requests, credit purchases, billing activation, subscriptions, trials that require payment details, or hidden paid fallback.  
-**Status:** Desk research only. No provider account was created, no API key was requested, and no inference request was sent.
+**Policy:** absolute zero-cost. No API credit purchase, billing account, paid trial, subscription, payment method, or paid fallback may be used.  
+**Status:** desk research only. No provider has been activated and no external inference request has been sent.
 
-## Decision rule
+## Decision categories
 
-Only providers in class A, B, or E may be considered for a zero-cost implementation. Class C is research-only. Class D is not an API integration. Regional availability is a hard gate: an API that is free but unavailable to users in Iran without VPN/proxy is not an acceptable production choice. No VPN/proxy workaround is proposed.
+- **A — Fully free hosted API:** no billing setup, no paid conversion, and a documented free inference allowance.
+- **B — Free quota / free plan:** API inference has a free allowance, but it is rate-limited, model-limited, account-limited, or region-dependent.
+- **C — Paid API / research only:** API requires prepaid balance or per-token payment, or zero-cost API terms could not be verified.
+- **D — Chat-only free access:** free web/app chat does not grant free API inference.
+- **E — Local/self-hosted:** inference can run on user-owned hardware without per-request provider charges; hardware, storage, energy, and model-license obligations remain.
 
-| Provider | Class | API evidence and cost model | Iran / operational assessment | PES disposition |
+## Findings
+
+| Provider / runtime | Class | Verified facts | Iran without VPN | PES decision |
 |---|---|---|---|---|
-| OpenRouter exact `:free` variants | B | Current official docs say exact `:free` variants cost $0 and do not require a credit purchase when every reachable endpoint is free and no paid add-ons/fallbacks are enabled. Current Free allowance is 20 RPM / 50 RPD; buying $10 of credits raises the daily cap, which is expressly disallowed by PES. Failed attempts count against the daily cap. Other catalog entries advertised at $0 may still require a funded account. | No official confirmation of Iran availability found; must be tested on ordinary Iran networks. Inventory/provider availability can change. The dynamic `openrouter/free` router can change the served model; use exact pinned `:free` IDs for reproducible PES routing. | Candidate for controlled evaluation only. Exact `:free` IDs, zero-priced endpoint only, no paid fallbacks/add-ons, no credit purchase/payment method. |
-| Groq Free tier | B (conditional) | Official docs distinguish a Free tier from a paid Developer tier. Upgrading requires a valid payment method and incurs usage billing. Free-tier limits are account/model-specific and must be read from the Free Plan Limits view; do not infer Developer limits as free limits. | Iran access not established from official documentation or direct test. | Candidate only after confirming current free-plan quotas and regional eligibility. Never upgrade to Developer tier or attach payment. |
-| GapGPT (gapgpt.ir) | B (one-time trial only) / C for ongoing use | Official API page documents OpenAI-compatible `https://api.gapgpt.ir/v1`, says a limited initial free test credit is available, then explains API use is charged per token and the wallet must be topped up. No evidence of a recurring, no-purchase quota. | Iran-oriented service and local domain; current service availability appears intended for Iran, but no direct endpoint test was performed. | May be evaluated only if its initial free test credit is explicitly usable without payment details and no paid top-up; not a sustainable free provider. No use in production under zero-cost policy. |
-| Hooshi (hooshi.ai) | C | Official API docs show a unified OpenAI-compatible endpoint, but require a separate API wallet funded in IRR; chat subscriptions do not pay for API usage. | Vendor advertises access from Iran without VPN and IRR payment. | Research-only; excluded from zero-cost runtime. |
-| Google Gemini API | B in supported regions; ineligible for Iran | Google AI Studio/API offers a free tier subject to quota; paid tier requires Cloud Billing. | Iran is not listed among supported Gemini API regions in Google's availability material. VPN/proxy access is not an acceptable workaround. | Exclude for Iran-targeted PES API. Revisit only if official regional support changes. |
-| Hugging Face Inference Providers | C for Free accounts | Current official pricing page states Free users receive no monthly Inference Provider credits; API use requires purchased credits or an eligible paid plan. Older indexed pages may show a temporary/promotional $0.10 allowance, but the current pricing page is the controlling reference and no such credit is assumed. | Regional and billing suitability not established. | Exclude from zero-cost runtime unless official current Free-account credits return without payment details or billing. |
-| Local on-device open-weight model | E | No provider inference bill, API key, or network dependency once model/runtime is installed. Device storage, RAM, thermal and battery costs remain. | Best route for reliable offline availability, including Iran, once a compatible Android runtime/model is proven on target devices. | Strategic zero-cost fallback and long-term candidate; not yet implemented or benchmarked in PES. |
+| OpenRouter free variants | B | Free plan lists 25+ free models and API access. Variants ending in :free do not require a credit purchase; free requests are capped at 20/minute and 50/day. Free variants must be pinned explicitly; no paid fallback or non-free endpoint is allowed. | Not verified. Must be tested from an ordinary Iranian connection before selection. | Eligible for a controlled optional experiment only after regional reachability, terms, provider logging and model endpoint checks. Never default or silently fall back. |
+| Groq Free plan | B | Official docs expose a Free plan and model-specific rate limits; exact limits are account/model-dependent and should be read from the live limits page. Developer tier requires a payment method and is outside policy. | Not verified. | Keep as a candidate only if the Free plan works without payment details and direct no-VPN access is confirmed. Never upgrade to Developer tier. |
+| Google Gemini API Free Tier | B | Google documents a Free Tier for eligible models; paid tier requires Cloud Billing. Quotas are model/project-specific and can change. | **Not eligible:** Google's supported-region list does not include Iran. | Exclude for the target no-VPN Iran requirement, regardless of free quota. |
+| Hooshi API | C | Official docs state that API requests are charged from a separate API wallet by actual usage. Its free web-app plan is separate and does not pay for API calls. Docs advertise an OpenAI-compatible endpoint and access from Iran without a VPN. | Provider advertises Iran/no-VPN access. | Technically relevant, but **not allowed** under zero-cost policy. Do not create a key, fund a wallet, or send requests. |
+| GapGPT (gapgpt.ir) | C / unverified | Public GapGPT announcements state that an API is available and the service moved to gapgpt.ir. A current official developer specification, free API quota, and no-billing terms were not independently verified in this snapshot. | Website is positioned for Iranian users; API reachability without VPN is not verified. | Research only. Do not infer that free web chat means free API. Do not issue requests until official API pricing, free quota, data handling, and regional availability are documented. |
+| DeepSeek API | C | Official API pricing is per token; the pricing page lists non-zero input/output prices. | No no-VPN guarantee verified. | Exclude from implementation under current zero-cost rule. Open-weight local deployment is a separate E option subject to license and hardware review. |
+| LiteRT-LM on Android | E | Open-source Android/JVM Kotlin runtime with CPU/GPU/NPU acceleration and support for Gemma, Llama, Phi, Qwen and other model families. Model files are downloaded separately; model license and hardware requirements must be checked per model. | Works offline after model/runtime installation. | **Preferred architecture for a dependable offline path.** Select model size dynamically after measuring RAM, storage, thermal behavior and actual device performance. |
+| llama.cpp on Android | E | Official project documents Android NDK cross-compilation, arm64-v8a support and optional Arm CPU/OpenCL acceleration. | Works offline after model/runtime installation. | Strong fallback/runtime alternative. Requires native build and device-specific integration/benchmarking. |
+| Free web chat plans | D | A provider's free consumer chat allowance is not evidence of a free API allowance. Hooshi explicitly separates its chat subscription from its API wallet. | Varies by service. | Never connect chat subscription plans to PES API configuration. |
 
-## Runtime enforcement in PES
+## Weighted evaluation framework
 
-The backend now defaults to a closed model policy outside isolated test mode: a configured API key alone is insufficient. Every production/development model must be explicitly listed in PES_FREE_MODELS, and that list must be a subset of PES_ALLOWED_MODELS. The models endpoint hides non-allow-listed models; chat and memory extraction return a configuration error before making an upstream request when a model is not approved. Provider routing remains explicit and there is no automatic paid fallback. The free-model list is intentionally empty in the checked-in environment template.
+The requested weights are preserved. Scores are intentionally left **unrated** where no reproducible test or verifiable regional evidence exists.
 
-## Important controls for any future cloud candidate
+| Dimension | Weight | Evidence required |
+|---|---:|---|
+| Quality | 25 | Same fixed Persian/English task set, blind human review and objective task checks |
+| Zero-cost eligibility | 20 | Official no-billing terms, quota, no automatic paid conversion, no paid fallback |
+| Iran / no-VPN access | 15 | Successful endpoint and streaming test from an ordinary Iranian connection |
+| Reliability | 10 | Repeated availability, error rate, throttling and recovery observations |
+| Latency / streaming | 10 | Time-to-first-token, tokens/second, interruption and cancellation behavior |
+| Security / privacy | 10 | Retention, training, logging, region, transport, key handling and deletion terms |
+| Compatibility | 10 | OpenAI-compatible payloads, SSE, tool calling, structured output and model metadata |
 
-1. Never route to a paid model implicitly. The model ID, endpoint and provider must be explicitly allow-listed.
-2. Fail closed if a free model is removed, repriced, unavailable or would route to a paid endpoint.
-3. Disable paid fallback, paid web search, paid parsing, moderation or other add-ons unless separately approved.
-4. Do not configure billing or a payment method. A hard zero budget must exist in the application policy, not only in a provider dashboard.
-5. Keep provider credentials on the backend; never place them in the Android APK.
-6. Display provider/model identity and quota exhaustion honestly. Do not silently switch to a paid service.
-7. Do not send sensitive memory or personal conversation content to a provider without explicit consent and a documented data-processing review.
+No weighted total is published yet: assigning numerical scores without live tests would be misleading.
 
 ## Preliminary recommendation
 
-No cloud provider currently passes every hard gate because Iran VPN-free API reachability has not been tested. OpenRouter `:free` and Groq Free are the most promising candidates for a controlled, no-payment evaluation; GapGPT's initial test credit is one-time and cannot support an ongoing free product. Hooshi and normal GapGPT API use are paid-per-use and therefore excluded. A local model is the only candidate that can structurally avoid recurring inference charges and network-region dependence, but device feasibility must be measured before selecting it.
+1. Keep the provider-independent registry and explicit zero-cost allow-list.
+2. Build LiteRT-LM as the dependable offline path; do not assume one model fits every Android device.
+3. Treat OpenRouter free variants and Groq Free as experimental candidates only. Their access from Iran without VPN is not established.
+4. Exclude Gemini API for the Iran no-VPN target because Iran is absent from Google's supported-region list.
+5. Exclude Hooshi API and DeepSeek API from activation because they charge for API inference.
+6. Keep GapGPT unverified until its official API contract and free-quota policy can be checked.
+7. No paid fallback, no payment method, no credit purchase, and no automatic provider switch to a billable model.
 
-## Official references
+## Primary sources checked
 
-- OpenRouter free variants: https://openrouter.ai/docs/guides/routing/model-variants/free
-- OpenRouter free model limits and failed-attempt counting: https://openrouter.ai/collections/free-models/
-- OpenRouter pricing / Free plan: https://openrouter.ai/pricing
-- OpenRouter dynamic free router (model inventory may change): https://openrouter.ai/openrouter/free
-- Groq rate limits / free-plan selector: https://console.groq.com/docs/rate-limits
+- OpenRouter pricing and free-plan limits: https://openrouter.ai/pricing/
+- OpenRouter free variant rules: https://openrouter.ai/docs/guides/routing/model-variants/free
+- Groq rate limits: https://console.groq.com/docs/rate-limits
 - Groq billing FAQ: https://console.groq.com/docs/billing-faqs
-- Groq API quickstart: https://console.groq.com/docs/quickstart
-- GapGPT API and initial test credit: https://gapgpt.ir/ai-api
+- Google Gemini supported regions: https://ai.google.dev/gemini-api/docs/available-regions
+- Google Gemini getting started / paid-tier billing: https://ai.google.dev/gemini-api/docs/get-started
 - Hooshi API quickstart: https://hooshi.ai/docs
-- Hooshi API billing: https://hooshi.ai/docs/billing
-- Google Gemini API getting started: https://ai.google.dev/gemini-api/docs/get-started
-- Google Gemini API supported regions: https://ai.google.dev/gemini-api/docs/available-regions
-- Hugging Face Inference Providers pricing: https://huggingface.co/docs/inference-providers/pricing
+- Hooshi API wallet billing: https://hooshi.ai/docs/billing
+- GapGPT official destination: https://gapgpt.ir/
+- DeepSeek API pricing: https://api-docs.deepseek.com/quick_start/pricing/
+- LiteRT-LM Android Kotlin guide: https://developers.google.com/edge/litert-lm/android
+- LiteRT-LM overview: https://developers.google.com/edge/litert-lm/overview
+- llama.cpp Android guide: https://github.com/ggml-org/llama.cpp/blob/master/docs/android.md
 
+*Research is a snapshot, not a guarantee of future quota, availability or price. Recheck official terms immediately before any optional experiment.*

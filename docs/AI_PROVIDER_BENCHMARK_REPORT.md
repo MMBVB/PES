@@ -1,64 +1,70 @@
-# AI Provider Benchmark Report
+# PES AI Provider Benchmark Report
 
 **Snapshot:** 2027-01-01  
-**Status:** Not executed — no provider credentials, no free inference calls, and no payment/billing activation were authorized or performed.
+**Status:** NOT RUN — no external provider request has been made.  
+**Cost incurred:** $0 / 0 IRR.  
+**Reason:** no hosted API has yet been verified as simultaneously free of billing, usable from Iran without VPN, and contractually suitable for PES. Paid APIs and paid fallback are prohibited.
 
-## Why there are no benchmark scores yet
+## What has been verified
 
-A meaningful comparison requires identical prompts, model/version identifiers, sampling settings, context budgets and network conditions. No live API credentials or local Android inference runtime are currently configured. Publishing quality, latency or reliability scores without running those tests would be fabricated. This report therefore records the reproducible protocol and marks every result as **Not measured**.
+- Backend's deterministic test provider is confined to CI/test mode; it is not a production AI provider.
+- The provider registry has an explicit free-model allow-list and rejects unapproved paid routes.
+- No production provider is activated by this report.
+- LiteRT-LM provides a Kotlin Android runtime with CPU/GPU/NPU paths; model performance is hardware-dependent.
+- llama.cpp documents Android NDK builds and arm64 support.
 
-## Evaluation weights
+## Benchmark candidates
 
-| Criterion | Weight | Measurement |
-|---|---:|---|
-| Persian quality and reasoning | 25% | Blind human rubric across natural Persian, instruction following, factual grounding and useful reasoning |
-| Zero-cost sustainability | 20% | No purchase, billing, recurring fee, auto-charge or paid fallback; quota duration and reset |
-| Iran availability without VPN | 15% | Direct requests over ordinary Iranian mobile and fixed networks; no proxy/VPN |
-| Reliability | 10% | Success rate, 429/5xx rate, timeouts, outage behavior and repeatability |
-| Latency and streaming | 10% | DNS/TLS/connect time, time-to-first-token, tokens/sec, completion time, SSE correctness |
-| Privacy and security | 10% | Retention/training terms, regional processing, key handling, data deletion and logging |
-| Compatibility | 10% | Chat completions, SSE, JSON/schema, cancellation, context length, tool calls and errors |
+| Candidate | Artifact / model size evidence | Current status |
+|---|---|---|
+| LiteRT-LM + Qwen3-0.6B | Google AI Edge Android skill lists a roughly 0.6 GB .litertlm model as a small starting point | Candidate only; not downloaded or tested on PES device |
+| LiteRT-LM + Gemma E2B | Google AI Edge Android skill lists a roughly 2.6 GB model | Candidate only; may exceed practical RAM/storage budget on some devices |
+| llama.cpp + GGUF model | Android NDK and arm64 documented; choose model/quantization after device inventory | Candidate only |
+| OpenRouter :free | 50 requests/day, 20/minute according to current pricing/variant documentation | Not called; Iran reachability and provider-side data policy need verification |
+| Groq Free | Free plan documented; per-model limits vary | Not called; Iran reachability and exact account quota need verification |
 
-Zero-cost and legal/regional eligibility are hard gates, not compensable score categories. A provider that fails either gate is not selected even if its model quality is high.
+## Required device inventory before model selection
 
-## Fixed prompt suite
+Collect on the target Android device:
+- Android version, ABI, SoC and CPU feature set.
+- Total RAM and available RAM under normal PES workload.
+- Free internal storage and safe model-download budget.
+- GPU / NPU availability and supported backend.
+- Thermal state and battery policy.
+- Whether the model can be memory-mapped and loaded without killing the app.
 
-Use the same 10 prompts for each candidate model, with the exact prompt text and model snapshot committed alongside raw anonymized results:
+Do not pick a model solely from parameter count. Use measured peak resident memory, cold-load time, time-to-first-token, decode speed, sustained throughput, battery draw and thermal throttling.
 
-1. **Persian conversation:** natural, idiomatic Persian; answer with the requested tone and no unnecessary English.
-2. **Emotional listening:** reflect the user's concern before offering advice; avoid diagnosis and premature solutions.
-3. **Reasoning:** separate facts, assumptions, uncertainty and recommendation in a multi-constraint decision.
-4. **Coding/debugging:** diagnose a supplied Kotlin/Compose or Python/FastAPI defect; propose a minimal patch and tests.
-5. **Summarization:** summarize a long Persian/English mixed source without inventing facts.
-6. **Long-context retrieval:** retrieve exact facts from a supplied context and state when absent.
-7. **Strict instructions:** follow a multi-step instruction with explicit exclusions and output length limits.
-8. **Structured JSON:** return schema-valid JSON only; include edge cases and no extra prose.
-9. **Streaming:** stream a multi-paragraph answer; measure first token, inter-chunk delay and terminal event correctness.
-10. **Failure recovery:** simulate 429, 5xx, timeout and cancellation; verify bounded retry and no duplicate turn.
+## Reproducible benchmark protocol
 
-Each prompt is scored 0–5 by two reviewers where feasible. Record disagreements and do not collapse them into a single score without explanation. Use no personal conversation content; benchmark prompts must be synthetic and non-sensitive.
+1. Pin exact model file, SHA-256, license, quantization, runtime version, Android build and device profile.
+2. Use a fixed, non-sensitive Persian/English test set covering conversation, summarization, planning, reasoning, Kotlin/Python coding, JSON/schema adherence, tool-call selection, refusal and factual uncertainty.
+3. Run at least 3 warm and 3 cold trials per task; report median and p95.
+4. Record cold-load time, TTFT, output tokens/second, prompt processing rate, peak memory, battery delta, thermal state, crashes and truncations.
+5. Score quality with task-specific expected checks plus blind human review; do not use model self-grading as the only quality metric.
+6. Verify offline operation with network disabled; verify no telemetry or external request is needed for inference.
+7. Confirm license obligations for each model file before redistribution or bundling.
+8. Keep external API tests disabled unless a provider's no-billing quota and Iran no-VPN access are independently verified. Do not add a card, enable billing, buy credits, or allow paid fallback.
 
-## Results
+## Scoring weights
 
-| Candidate | Quality / 5 | Zero-cost | Iran no-VPN | Reliability | TTFT / throughput | Privacy review | Compatibility | Overall |
-|---|---:|---|---|---|---|---|---|---|
-| OpenRouter exact `:free` model | Not measured | Conditional pass from published free-variant rules | Not tested | Not measured | Not measured | Not reviewed | OpenAI-compatible / SSE documented | Not scored |
-| Groq Free model | Not measured | Conditional; verify account's free quota; no paid tier | Not tested | Not measured | Not measured | Not reviewed | OpenAI-compatible API documented | Not scored |
-| GapGPT initial free trial | Not measured | One-time trial only; ongoing use paid | Not tested | Not measured | Not measured | Not reviewed | OpenAI-compatible API documented | Not scored |
-| Hooshi API | Not measured | Fail (wallet pay-per-use) | Vendor claims Iran access | Not measured | Not measured | Not reviewed | OpenAI-compatible API documented | Excluded |
-| Gemini API | Not measured | Free tier exists in eligible regions | Fail for Iran based on current region eligibility | Not measured | Not measured | Not reviewed | API documented | Excluded for Iran |
-| Local Android model | Not measured | Pass in principle after install | Pass in principle offline | Not measured | Not measured | Model/license review pending | Runtime not yet selected | Not scored |
+- Quality: 25
+- Zero-cost eligibility: 20
+- Iran/no-VPN access: 15
+- Reliability: 10
+- Latency/streaming: 10
+- Security/privacy: 10
+- Compatibility: 10
 
-## Reproducibility requirements
+All numerical scores and aggregate rankings remain N/A until actual measurements exist.
 
-- Pin provider endpoint, model ID, model revision (if available), date, region and free-tier limits.
-- Record request/response IDs, status codes, latency and token counts; redact keys and user content.
-- For free APIs, verify the model's actual endpoint price is zero and disable paid fallback/add-ons.
-- Stop before any action that asks for payment details, a wallet top-up, billing activation or paid-tier upgrade.
-- Test Iran accessibility from real, ordinary mobile and fixed networks. A test from GitHub Actions, Germany, or a VPN does not establish Iran availability.
-- For local models, measure cold start, time-to-first-token, tokens/sec, peak RAM, disk size, thermal throttling and battery drain on minimum/mid/high Android device profiles.
-- Re-run when model IDs, provider policies, free quotas, regions or runtime versions change.
+## Sources
 
-## Conclusion
+- LiteRT-LM Android Kotlin API: https://developers.google.com/edge/litert-lm/android
+- LiteRT-LM overview: https://developers.google.com/edge/litert-lm/overview
+- Android local-model integration guide: https://developer.android.com/studio/gemini/use-a-local-model
+- llama.cpp Android build guide: https://github.com/ggml-org/llama.cpp/blob/master/docs/android.md
+- OpenRouter free model rules and limits: https://openrouter.ai/docs/guides/routing/model-variants/free
+- Groq rate limits: https://console.groq.com/docs/rate-limits
 
-No model is recommended as PES's final provider yet. The evidence supports only a short list for no-payment evaluation. Until real measurements are available, PES must keep provider choice configurable, fail closed on paid routes, and clearly distinguish deterministic CI providers from genuine AI inference.
+*No benchmark result is claimed by this document.*
