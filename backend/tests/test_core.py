@@ -31,6 +31,14 @@ class CoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "non-negative"):
             Settings("test", "db.sqlite", "https://provider.test/v1", "", "model", (), 100, 2, 1000, 100, 5, 5.0, {"model": {"input_per_1m": -1}})
 
+    def test_free_model_allowlist_must_be_a_subset_of_allowed_models(self):
+        with self.assertRaisesRegex(ValueError, "PES_FREE_MODELS"):
+            Settings(
+                "test", "db.sqlite", "https://provider.test/v1", "", "model", (),
+                100, 2, 1000, 100, 5, 5.0, {},
+                allowed_models=("model",), free_models=("paid-or-unknown-model",),
+            )
+
     def test_rate_limiter_rejects_invalid_configuration(self):
         with self.assertRaises(ValueError):
             SlidingWindowLimiter(0)
