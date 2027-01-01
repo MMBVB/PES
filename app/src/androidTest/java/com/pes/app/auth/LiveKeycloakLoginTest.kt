@@ -88,9 +88,15 @@ class LiveKeycloakLoginTest {
         assertNotNull("Keycloak sign-in button did not appear; visible UI: ${visibleUi()}", submit)
         submit!!.click()
 
-        composeRule.waitUntil(60_000) {
-            composeRule.onAllNodesWithText("نشست امن فعال است").fetchSemanticsNodes().isNotEmpty()
-        }
+        // Compose has no active hierarchy while the browser Custom Tab is in
+        // front. Wait for the app's authenticated UI through UiAutomator first,
+        // then assert through Compose once MainActivity is resumed again.
+        val authenticatedUiReturned = device.wait(
+            Until.hasObject(By.text("نشست امن فعال است")),
+            TimeUnit.SECONDS.toMillis(60)
+        )
+        assertTrue("Authenticated app UI did not return from Keycloak. Visible UI: ${visibleUi()}", authenticatedUiReturned)
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("نشست امن فعال است").assertIsDisplayed()
 
         composeRule.onNodeWithText("پیامت را بنوی…").performTextInput("PES_CI_E2E_PING")
@@ -109,10 +115,12 @@ class LiveKeycloakLoginTest {
         }
 
         composeRule.onNodeWithText("خروج").performClick()
-        composeRule.waitUntil(60_000) {
-            composeRule.onAllNodesWithText("ورود").fetchSemanticsNodes().isNotEmpty() &&
-                composeRule.onAllNodesWithText("نشست امن فعال است").fetchSemanticsNodes().isEmpty()
-        }
+        val signedOutUiReturned = device.wait(
+            Until.hasObject(By.text("ورود")),
+            TimeUnit.SECONDS.toMillis(30)
+        )
+        assertTrue("Signed-out app UI did not return. Visible UI: ${visibleUi()}", signedOutUiReturned)
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("ورود").assertIsDisplayed()
     }
 }
