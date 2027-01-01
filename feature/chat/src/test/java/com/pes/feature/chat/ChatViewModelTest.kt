@@ -100,6 +100,49 @@ class ChatViewModelTest {
         assertEquals("analyst", backend.lastMode)
     }
 
+    @Test fun accountSwitchClearsPreviousAccountConversationId() = runTest(dispatcher) {
+        val handle = SavedStateHandle(mapOf(
+            "conversation_id" to "account-a-conversation",
+            "account_namespace" to "account-a",
+            "mode" to "analyst"
+        ))
+        val vm = ChatViewModel(FakeBackend { emptyList() }, handle)
+        vm.bindAccount("account-a")
+        assertEquals("account-a-conversation", vm.uiState.value.conversationId)
+
+        vm.bindAccount("account-b")
+        assertNull(vm.uiState.value.conversationId)
+        assertNull(handle.get<String>("conversation_id"))
+        assertEquals("account-b", handle.get<String>("account_namespace"))
+        assertEquals("companion", vm.uiState.value.mode)
+        assertTrue(vm.uiState.value.messages.isEmpty())
+    }
+
+    @Test fun sameAccountBindingPreservesConversationForHistoryRestore() = runTest(dispatcher) {
+        val handle = SavedStateHandle(mapOf(
+            "conversation_id" to "account-a-conversation",
+            "account_namespace" to "account-a"
+        ))
+        val vm = ChatViewModel(FakeBackend { emptyList() }, handle)
+        vm.bindAccount("account-a")
+        assertEquals("account-a-conversation", vm.uiState.value.conversationId)
+    }
+
+    @Test fun memoryContextCancellationStopsBeforeBackendRequest() = runTest(dispatcher) {
+        val backend = FakeBackend { listOf(ChatBackendEvent.Completed("unexpected", "model")) }
+        val vm = ChatViewModel(
+            backend,
+            memoryContextProvider = MemoryContextProvider {
+                throw kotlinx.coroutines.CancellationException("account switched")
+            }
+        )
+        vm.updateDraft("private prompt")
+        vm.sendMessage()
+        advanceUntilIdle()
+        assertNull(backend.lastMessage)
+        assertFalse(vm.uiState.value.isSending)
+    }
+
     @Test fun logoutClearsVisibleStateButKeepsOpaqueConversationId() = runTest(dispatcher) {
         val handle = SavedStateHandle(mapOf("conversation_id" to "private-c", "mode" to "analyst"))
         val vm = ChatViewModel(FakeBackend { emptyList() }, handle)
