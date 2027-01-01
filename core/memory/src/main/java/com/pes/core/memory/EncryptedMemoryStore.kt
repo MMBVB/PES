@@ -177,7 +177,9 @@ class EncryptedMemoryStore(
      */
     fun exportConfirmedJson(): String = synchronized(lock) {
         val memories = JSONArray()
-        readAll().filter {
+        // Apply retention transitions at export time too; an expired record must
+        // never leak into an export merely because the screen was left open.
+        list().filter {
             it.status == MemoryStatus.CONFIRMED && it.sensitivity == MemorySensitivity.NON_SENSITIVE
         }.forEach { item ->
             memories.put(JSONObject()
