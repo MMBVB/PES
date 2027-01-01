@@ -139,7 +139,7 @@ fun MemoryScreen(
             item { Text("پیشنهادهای در انتظار تأیید") }
             items(memoryItems.filter { it.status == MemoryStatus.CANDIDATE }, key = { it.id }) { item ->
                 MemoryCard(item = item, editing = false, editText = "", onEditText = {},
-                    onSave = {}, onApprove = {
+                    onSave = { _ -> }, onApprove = {
                         scope.launch {
                             busy = true
                             try {
@@ -209,7 +209,7 @@ fun MemoryScreen(
             item { Text("حافظه‌های منقضی‌شده") }
             items(memoryItems.filter { it.status == MemoryStatus.EXPIRED }, key = { it.id }) { item ->
                 MemoryCard(item = item, editing = false, editText = item.content, onEditText = {},
-                    onSave = {}, onApprove = {}, onDelete = { pendingDelete = item }, onStartEdit = {})
+                    onSave = { _ -> }, onApprove = {}, onDelete = { pendingDelete = item }, onStartEdit = {})
             }
         }
     }
