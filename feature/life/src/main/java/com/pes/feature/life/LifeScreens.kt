@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -55,6 +56,9 @@ fun LifeScreen(repository: LifeRepository?, signedIn: Boolean, onLogin: () -> Un
     var error by remember { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     var draftTitle by remember { mutableStateOf("") }
+    var draftNotes by remember { mutableStateOf("") }
+    var editingTask by remember { mutableStateOf<LifeTask?>(null) }
+    var deletingTask by remember { mutableStateOf<LifeTask?>(null) }
 
     suspend fun reload() {
         val repo = repository ?: return
@@ -103,7 +107,7 @@ fun LifeScreen(repository: LifeRepository?, signedIn: Boolean, onLogin: () -> Un
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("وظایف", color = PESColors.SoftWhite, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.weight(1f))
-                Button(onClick = { draftTitle = ""; showAdd = true }, enabled = !busy) {
+                Button(onClick = { draftTitle = ""; draftNotes = ""; showAdd = true }, enabled = !busy) {
                     Icon(Icons.Filled.Add, contentDescription = null)
                     Text("وظیفه جدید", modifier = Modifier.padding(start = 6.dp))
                 }
@@ -133,7 +137,7 @@ fun LifeScreen(repository: LifeRepository?, signedIn: Boolean, onLogin: () -> Un
                                     updatedAt = now
                                 ))
                             }
-                        }, onDelete = { runTaskAction { repository.deleteTask(task.id) } })
+                        }, onEdit = { editingTask = task; draftTitle = task.title; draftNotes = task.notes }, onDelete = { deletingTask = task })
                     }
                 }
             }
@@ -152,6 +156,13 @@ fun LifeScreen(repository: LifeRepository?, signedIn: Boolean, onLogin: () -> Un
                     singleLine = true,
                     enabled = !busy
                 )
+                OutlinedTextField(
+                    value = draftNotes,
+                    onValueChange = { draftNotes = it.take(4_000) },
+                    label = { Text("یادداشت (اختیاری)") },
+                    minLines = 2,
+                    enabled = !busy
+                )
             },
             confirmButton = {
                 TextButton(enabled = draftTitle.isNotBlank() && !busy, onClick = {
@@ -159,6 +170,7 @@ fun LifeScreen(repository: LifeRepository?, signedIn: Boolean, onLogin: () -> Un
                     val task = LifeTask(
                         id = UUID.randomUUID().toString(),
                         title = draftTitle.trim(),
+                        notes = draftNotes.trim(),
                         status = TaskStatus.TODO,
                         priority = TaskPriority.NORMAL,
                         createdAt = now,
@@ -173,6 +185,67 @@ fun LifeScreen(repository: LifeRepository?, signedIn: Boolean, onLogin: () -> Un
             dismissButton = { TextButton(onClick = { showAdd = false }, enabled = !busy) { Text("انصراف") } }
         )
     }
+    if (editingTask != null && repository != null) {
+        val original = editingTask!!
+        AlertDialog(
+            onDismissRequest = { if (!busy) editingTask = null },
+            title = { Text("ویرایش وظیفه") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = draftTitle,
+                        onValueChange = { draftTitle = it.take(160) },
+                        label = { Text("عنوان وظیفه") },
+                        singleLine = true,
+                        enabled = !busy
+                    )
+                    OutlinedTextField(
+                        value = draftNotes,
+                        onValueChange = { draftNotes = it.take(4_000) },
+                        label = { Text("یادداشت") },
+                        minLines = 2,
+                        enabled = !busy
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = draftTitle.isNotBlank() && !busy, onClick = {
+                    runTaskAction {
+                        repository.saveTask(original.copy(
+                            title = draftTitle.trim(),
+                            notes = draftNotes.trim(),
+                            updatedAt = Instant.now()
+                        ))
+                        editingTask = null
+                    }
+                }) { Text("ذخیره تغییرات") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingTask = null }, enabled = !busy) { Text("انصراف") }
+            }
+        )
+    }
+
+    if (deletingTask != null && repository != null) {
+        val target = deletingTask!!
+        AlertDialog(
+            onDismissRequest = { if (!busy) deletingTask = null },
+            title = { Text("حذف وظیفه؟") },
+            text = { Text("وظیفه انتخاب‌شده برای همیشه حذف شود؟") },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    runTaskAction {
+                        repository.deleteTask(target.id)
+                        deletingTask = null
+                    }
+                }) { Text("حذف") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingTask = null }, enabled = !busy) { Text("انصراف") }
+            }
+        )
+    }
+
 }
 
 @Composable
@@ -223,7 +296,13 @@ fun ProgressScreen(repository: LifeRepository?, signedIn: Boolean) {
 }
 
 @Composable
-private fun TaskRow(task: LifeTask, enabled: Boolean, onToggle: () -> Unit, onDelete: () -> Unit) {
+private fun TaskRow(
+    task: LifeTask,
+    enabled: Boolean,
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = PESColors.Surface),
@@ -234,6 +313,9 @@ private fun TaskRow(task: LifeTask, enabled: Boolean, onToggle: () -> Unit, onDe
             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                 Text(task.title, color = if (task.status == TaskStatus.DONE) PESColors.TextMuted else PESColors.SoftWhite, style = MaterialTheme.typography.titleMedium)
                 Text(if (task.status == TaskStatus.DONE) "انجام‌شده" else "در انتظار انجام", color = PESColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+            }
+            IconButton(onClick = onEdit, enabled = enabled) {
+                Icon(Icons.Filled.Edit, contentDescription = "ویرایش وظیفه", tint = PESColors.TextSecondary)
             }
             IconButton(onClick = onDelete, enabled = enabled) {
                 Icon(Icons.Filled.Delete, contentDescription = "حذف وظیفه", tint = PESColors.TextSecondary)
