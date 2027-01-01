@@ -6,6 +6,11 @@ import android.content.Context
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.security.KeyStore
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 @RunWith(AndroidJUnit4::class)
 class EncryptedMemoryStoreTest {
@@ -108,6 +113,34 @@ class EncryptedMemoryStoreTest {
         assertEquals(listOf("message-1"), edited.sourceMessageIds)
         assertEquals(100L, edited.lastConfirmedAtEpochMs)
         assertEquals(200L, edited.updatedAtEpochMs)
+    }
+
+    @Test fun unknownSchemaVersionFailsClosedWithoutPlaintextFallback() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val alias = "pes.test.memory.schema"
+        val fileName = "test-$alias.enc"
+        val repo = EncryptedMemoryStore(context, alias, fileName)
+        repo.addCandidate(candidate("m-schema"))
+
+        val file = context.getFileStreamPath(fileName)
+        val encrypted = file.readBytes()
+        val nonce = encrypted.copyOfRange(0, 12)
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val key = keyStore.getKey(alias, null) as SecretKey
+        val plaintext = Cipher.getInstance("AES/GCM/NoPadding").run {
+            init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, nonce))
+            doFinal(encrypted.copyOfRange(12, encrypted.size))
+        }
+        val document = org.json.JSONObject(String(plaintext, Charsets.UTF_8))
+            .put("schema_version", 999)
+        val nextNonce = ByteArray(12).also(SecureRandom()::nextBytes)
+        val nextCiphertext = Cipher.getInstance("AES/GCM/NoPadding").run {
+            init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, nextNonce))
+            doFinal(document.toString().toByteArray(Charsets.UTF_8))
+        }
+        file.writeBytes(nextNonce + nextCiphertext)
+
+        assertThrows(IllegalArgumentException::class.java) { repo.list() }
     }
 
     @Test fun modifiedCiphertextIsRejected() {
