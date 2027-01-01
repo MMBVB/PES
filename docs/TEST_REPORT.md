@@ -100,3 +100,6 @@ The CI deterministic provider returns a fixed response and is used only to verif
 ### Later source changes not covered by run 53099575453
 
 Subsequent commits added P4 extraction/export privacy disclosures, retention enforcement at export time, and an explicit PES_FREE_MODELS gate that blocks non-test requests unless the model and its provider route are allow-listed. Their latest-commit CI runs are queued/in progress separately; do not transfer the earlier pass results to those later changes until the latest run succeeds.
+### Emulator infrastructure failure and correction
+
+A separate run, [53062812676](https://github.com/MMBVB/PES/actions/runs/53062812676), failed before test execution: Android Emulator 37.3.10 was started with `-accel off` on a runner without accessible KVM, rejected software CPU emulation, and never registered with ADB. The workflow now enables KVM permissions where available and exports the TCG opt-in through `$GITHUB_ENV` only as a fallback; the boot timeout is 900 seconds. Commit `7c0d7554` contains this correction. It is pending CI verification, so emulator acceptance remains open.
