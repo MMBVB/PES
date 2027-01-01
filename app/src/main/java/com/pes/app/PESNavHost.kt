@@ -30,9 +30,12 @@ import com.pes.app.navigation.PESRoutes
 import com.pes.designsystem.theme.PESColors
 import com.pes.feature.chat.ChatScreen
 import com.pes.feature.chat.ChatViewModel
+import com.pes.feature.chat.MemoryContextProvider
 import com.pes.core.memory.EncryptedMemoryStore
 import com.pes.feature.chat.HttpMemoryCandidateExtractor
 import com.pes.feature.chat.HttpChatBackendClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.pes.app.auth.OidcSessionManager
 import com.pes.feature.home.HomeScreen
 import com.pes.feature.home.HomeViewModel
@@ -68,7 +71,12 @@ fun PESNavHost(
             allowLocalHttp = com.pes.app.BuildConfig.PES_ALLOW_HTTP_DEV
         )
     }
-    val chatViewModel: ChatViewModel = viewModel(factory = ChatViewModel.factory(chatBackend))
+    val chatViewModel: ChatViewModel = viewModel(factory = ChatViewModel.factory(
+        chatBackend,
+        MemoryContextProvider { query ->
+            withContext(Dispatchers.IO) { memoryStore.search(query).map { it.content } }
+        }
+    ))
     val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
     val authSignedIn by authManager.signedIn.collectAsStateWithLifecycle()
     LaunchedEffect(authSignedIn) {
