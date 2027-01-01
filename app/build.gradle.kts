@@ -34,8 +34,17 @@ android {
 
     buildTypes {
         release {
-            require(!allowLocalHttp) { "PES_ALLOW_HTTP_DEV must be false for Release builds" }
-            require(!configuredBackendUrl.startsWith("http://") && !oidcIssuer.startsWith("http://")) { "Release builds require HTTPS backend and OIDC issuer" }
+            // Gradle configures all build types even for a debug-only task. Enforce
+            // release transport policy only when a release task is actually requested,
+            // so emulator tests can use explicitly opted-in local HTTP endpoints.
+            val releaseTaskRequested = gradle.startParameter.taskNames.any { taskName ->
+                taskName.contains("release", ignoreCase = true) ||
+                    taskName.substringAfterLast(':') in setOf("assemble", "build", "bundle")
+            }
+            if (releaseTaskRequested) {
+                require(!allowLocalHttp) { "PES_ALLOW_HTTP_DEV must be false for Release builds" }
+                require(!configuredBackendUrl.startsWith("http://") && !oidcIssuer.startsWith("http://")) { "Release builds require HTTPS backend and OIDC issuer" }
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
