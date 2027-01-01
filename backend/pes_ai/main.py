@@ -136,7 +136,10 @@ async def models(authorization: str | None = Header(default=None)):
     limiter.check(owner)
     model_ids = settings.allowed_models or (settings.default_model,)
     if settings.environment != "test":
-        model_ids = tuple(model_id for model_id in model_ids if model_id in settings.free_models)
+        model_ids = tuple(
+            model_id for model_id in model_ids
+            if provider_is_configured(orchestrator.registry.provider_for(model_id), model_id)
+        )
     return {"models": [{
         "id": model_id,
         "provider": orchestrator.registry.provider_for(model_id).name,
