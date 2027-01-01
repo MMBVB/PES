@@ -328,8 +328,8 @@ async def extract_memory_candidates(request: MemoryExtractionRequest, authorizat
         raise HTTPException(status_code=413, detail={"code": "memory_source_too_large"})
     extraction_request = ChatRequest(message="Extract candidate memories from the stored conversation.", mode="companion")
     choice = orchestrator.registry.select(extraction_request)
-    if not provider_is_configured(choice.provider):
-        raise HTTPException(status_code=503, detail={"code": "provider_not_configured"})
+    if not provider_is_configured(choice.provider, choice.model):
+        raise HTTPException(status_code=503, detail={"code": "provider_not_configured_or_not_zero_cost_approved"})
     transcript = [{"id": item["id"], "role": item["role"], "content": item["content"]} for item in selected]
     source_ids = {item["id"] for item in selected}
     messages = build_extraction_messages(transcript)
