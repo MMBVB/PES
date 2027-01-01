@@ -1,38 +1,45 @@
 # PES — Personal Evolution System
 
-**Android app + Python AI gateway · P1 Foundation, P2 Core App, P3 AI Infrastructure (source implementation)**  
-**Snapshot:** 2026-12-31
+**Android app + Python AI gateway · P1/P2 foundation, P3 stabilization, P4 Memory v1 in progress**  
+**Snapshot:** 2027-01-01
 
-PES is an Android-first personal evolution companion designed to help people become more capable and independent. This source tree contains P1/P2 Android foundations, a P3 AI gateway, Android SSE integration, and source-level OIDC identity/session integration. It is not a live production service: no provider credentials or deployed HTTPS backend have been configured, and Android Gradle/device plus live Keycloak verification remain outstanding. Long-term memory, local inference and agent execution remain future phases. The approved local intelligence and automatic memory direction is documented in `docs/adr/ADR-021-local-intelligence-and-automatic-memory.md` and `docs/LOCAL_INTELLIGENCE_ROADMAP.md`.
+PES is an Android-first personal evolution companion designed to help people become more capable and independent. This repository continues the existing multi-module Kotlin/Compose application and FastAPI gateway; it is not a rewrite.
 
-## P1 + P2 features
+The current source includes the P1/P2 Android foundation, P3 OIDC/AI gateway and streaming chat integration, plus the first P4 backend memory-candidate endpoint. P4 is not complete: Android encrypted memory storage, candidate approval, memory management UI, retrieval, edit/delete/export and lifecycle integration remain to be implemented. Local model execution and the LI-0–LI-4 roadmap remain deferred under ADR-021.
 
-- Kotlin, Jetpack Compose, Material 3, Gradle Kotlin DSL, Version Catalog.
-- Multi-module architecture with a focused app composition root.
-- PES Premium Dark design tokens, typography, reusable cards, and Persian RTL support.
-- Home Dashboard with Tehran local time, Solar Hijri date, day-aware greeting, sample-labelled focus card, and no fabricated progress.
-- Navigation Compose destinations: Home, Chat, Life, Progress, Profile, Settings.
-- Chat screen is wired to the backend SSE client, offers OIDC login/register/logout, supports five interaction modes, restores the active conversation ID through SavedStateHandle, and reloads owner-scoped history after session restoration. Requests fail closed until issuer, backend and provider are configured.
-- Profile editing with locally persisted display name and optional short bio.
-- Settings with a real persisted Persian-digit preference and honest information about fixed language/theme and unavailable notifications.
-- Pure Kotlin Persian calendar conversion and `Instant` / `Asia/Tehran` time model.
-- Unit and Compose instrumentation tests for navigation, profile persistence, settings persistence, chat behavior, and calendar conversion.
-- Architecture, security, dependency, test, and ADR documentation, including the approved future local intelligence and automatic memory architecture.
+## Product and app capabilities
 
-## Project status and reports
+- Kotlin, Jetpack Compose, Material 3, multi-module architecture, Persian RTL and PES dark design system.
+- Home dashboard with Tehran local time, Solar Hijri date and clearly labelled sample focus content.
+- Navigation destinations: Home, Chat, Life, Progress, Profile and Settings.
+- Chat uses an authenticated backend SSE client; it supports OIDC login/register/logout, five interaction modes, cancellation/retry, conversation IDs, owner-scoped history and deletion. Real AI responses require a configured backend and provider.
+- Profile and settings are persisted locally. Profile/settings are not cloud-synchronized.
+- OIDC Authorization Code + PKCE through AppAuth; auth state is AES-GCM encrypted with AndroidKeyStore-backed key material.
+- Backend FastAPI gateway with provider abstraction, bounded context, owner-scoped conversation history, SSE, error normalization, rate limiting, model allow-listing and optional cost estimation.
+- Backend P4 endpoint proposes source-linked memory candidates from stored owner-scoped history. It never stores or confirms memory; user approval and encrypted Android persistence are not yet implemented.
 
-See `PROJECT_STATE.md`, `P2_IMPLEMENTATION_REPORT.md`, and `docs/TEST_REPORT.md` for implementation status and exact verification evidence. Android Gradle build and Compose instrumentation tests remain blocked until the pinned Gradle distribution and Android SDK are available.
+## Project status and evidence
+
+- PROJECT_STATE.md — current phase, implementation state and blockers.
+- docs/P3_STABILIZATION_REPORT.md — P3 audit, CI failures/root causes and corrections.
+- docs/P4_IMPLEMENTATION_REPORT.md — authoritative P4 Memory v1 scope and implementation status.
+- docs/TEST_REPORT.md — exact commands and observed results.
+- docs/SECURITY.md — security boundaries and remaining risks.
+- docs/adr/ADR-021-local-intelligence-and-automatic-memory.md — future local intelligence and automatic memory direction.
+- docs/LOCAL_INTELLIGENCE_ROADMAP.md — LI-0 through LI-4 roadmap.
+
+A configured workflow is not a passing workflow. Check [GitHub Actions](https://github.com/MMBVB/PES/actions) for the latest commit's completed jobs and artifacts. Backend CI has passed with the pinned dependency set; Android lint/build/emulator gates are being verified against the current source.
 
 ## Modules
 
-- `:app` — app entry point, dependency composition, navigation.
-- `:core:designsystem` — theme, colors, typography, spacing, shared components.
-- `:core:time` — Persian calendar and Tehran date/time logic.
-- `:feature:home` — dashboard and clock/date state.
-- `:feature:settings` — settings UI, ViewModel, DataStore repository.
-- `:feature:chat` — backend SSE conversation flow, message lifecycle, cancellation/retry, history and delete transport.
-- `:feature:profile` — profile UI, ViewModel, DataStore repository.
-- `:feature:life` — informational Life and Progress destinations.
+- :app — app entry point, auth/session composition, navigation.
+- :core:designsystem — theme, colors, typography, spacing and shared components.
+- :core:time — Persian calendar and Tehran date/time logic.
+- :feature:home — dashboard and clock/date state.
+- :feature:settings — settings UI, ViewModel and DataStore repository.
+- :feature:chat — backend SSE conversation flow, message lifecycle, cancellation/retry, history and delete transport.
+- :feature:profile — profile UI, ViewModel and DataStore repository.
+- :feature:life — informational Life and Progress destinations.
 
 ## Toolchain
 
@@ -40,74 +47,65 @@ See `PROJECT_STATE.md`, `P2_IMPLEMENTATION_REPORT.md`, and `docs/TEST_REPORT.md`
 |---|---:|
 | Android Gradle Plugin | 8.13.2 |
 | Gradle distribution | 8.14.9 |
-| Kotlin / Compose compiler plugin | 2.5.0 |
-| Compose BOM | 2026.12.00 |
-| Navigation Compose | 2.10.2 |
-| Lifecycle | 2.11.0 |
-| DataStore Preferences | 1.3.0 |
-| JDK | 17 minimum; JDK 21 suitable |
+| Kotlin / Compose compiler plugin | 2.2.21 |
+| Compose BOM | 2025.12.00 |
+| Activity Compose | 1.12.2 |
+| Navigation Compose | 2.9.6 |
+| Lifecycle | 2.9.4 |
+| DataStore Preferences | 1.2.0 |
+| Coroutines | 1.10.2 |
+| AppAuth | 0.11.1 |
+| JDK | 17 |
 | compileSdk / targetSdk | 36 / 36 |
 | minSdk | 26 |
 
-Versions are pinned in `gradle/libs.versions.toml`. The authoring environment did not have Android SDK or Gradle cached and could not resolve external DNS, so Android Gradle Sync and full Android Build could not be completed. See `docs/TEST_REPORT.md` and `PROJECT_STATE.md`.
-
-## Open in Android Studio
-
-1. Install a current stable Android Studio release.
-2. Install Android SDK Platform 36 and matching Build Tools from SDK Manager.
-3. Set Gradle JDK to JDK 17 or newer (JDK 21 is suitable).
-4. Open this folder as a project and allow Gradle sync and dependency downloads.
-5. Run the `app` configuration on an API 26+ device or emulator.
-
-The repository contains `gradlew` and `gradlew.bat` bootstrap scripts. The standard Gradle wrapper JAR was not available in the isolated authoring environment; the scripts download the pinned Gradle distribution on first use. They require network access and `curl`/`wget` (Linux/macOS) or PowerShell (Windows). This is not represented as the standard wrapper implementation.
+Versions are pinned in gradle/libs.versions.toml. The repository contains the official Gradle 8.14.9 Wrapper scripts and JAR. The JAR checksum is stored in gradle/wrapper/gradle-wrapper.jar.sha256; the distribution SHA-256 is pinned in gradle/wrapper/gradle-wrapper.properties.
 
 ## Build and tests
 
 Linux/macOS:
 
-```bash
+~~~bash
 ./gradlew --version
-./gradlew :app:assembleDebug
 ./gradlew testDebugUnitTest
-./gradlew :app:connectedDebugAndroidTest
-```
+./gradlew lint
+./gradlew assembleDebug
+./gradlew assembleRelease
+./gradlew connectedDebugAndroidTest
+~~~
 
 Windows:
 
-```bat
+~~~bat
 gradlew.bat --version
-gradlew.bat :app:assembleDebug
 gradlew.bat testDebugUnitTest
-gradlew.bat :app:connectedDebugAndroidTest
-```
+gradlew.bat lint
+gradlew.bat assembleDebug
+gradlew.bat assembleRelease
+gradlew.bat connectedDebugAndroidTest
+~~~
 
-`connectedDebugAndroidTest` requires a running emulator or connected device. The expected APK location after a successful build is `app/build/outputs/apk/debug/app-debug.apk`.
+connectedDebugAndroidTest requires a running API 26+ emulator or connected device. The debug APK is written to app/build/outputs/apk/debug/app-debug.apk. The release variant is unsigned unless a legitimate signing configuration is supplied; do not treat an unsigned release APK as publishable.
 
-## Data and privacy
+## Data, privacy and security
 
-- Settings and profile are stored locally with separate Preferences DataStore files.
-- Chat message UI state is held in the ViewModel; completed conversation history is stored by the backend and fetched through owner-scoped APIs.
-- No provider key or OIDC client secret is included in Android. OIDC access/refresh state is AES-GCM encrypted with AndroidKeyStore before persistence. Production endpoints must use HTTPS.
-- Notifications are not implemented and no notification permission is requested.
-- DataStore is not encrypted. Do not add sensitive fields without an approved encryption design.
-- Android backup is disabled for this initial local-only product foundation.
+- Settings and profile use local Preferences DataStore and are not cloud-synchronized.
+- Completed conversations are sent to the configured backend and stored in its owner-scoped SQLite history.
+- The current backend SQLite storage is development/single-instance storage and is not encrypted at rest; production retention, backup, multi-instance and encryption controls remain blockers.
+- No provider API key or OIDC client secret belongs in the Android app. Provider credentials remain server-side.
+- Android OIDC access/refresh state is encrypted with AES-GCM and AndroidKeyStore-backed key material.
+- Production endpoints must use HTTPS. Cleartext HTTP is permitted only with the explicit development build property.
+- Android backup is disabled. Notifications and background scheduling are not implemented.
+- The current CI scans built APK DEX/resources/assets for common embedded credential patterns; this is a heuristic, not a proof that no secret can ever be embedded.
 
-## Persian calendar and time
+## AI provider, deployment and Iran accessibility
 
-`core:time` stores actual moments as `Instant`, converts them to `Asia/Tehran` for display, and uses `LocalDate` / `PersianDate` for date-only values. The pure Kotlin Jalaali break-year algorithm was verified independently over 73,414 dates from 1900 through 2100. Full Gradle/JUnit execution is still pending an Android build environment.
+No production provider credentials, deployed HTTPS backend, production Keycloak realm, domain, signing key or server infrastructure have been supplied. No paid infrastructure or provider account has been created. Real provider connectivity and production deployment therefore remain unverified.
 
-## Font
+Iran no-VPN accessibility is a product requirement, not a verified property. It requires separate tests from ordinary Iranian mobile and fixed internet connections for Android-to-backend and backend-to-provider paths. No geographic restriction bypass is implemented or assumed.
 
-Noto Sans Arabic UI font assets are bundled with the upstream copyright and SIL Open Font License 1.1 notice under `docs/licenses/`. The assets and license must remain together in redistributions.
+## P4 and future phases
 
-## P3 AI infrastructure
+P4 is Memory v1 as defined in the PES Master Blueprint: structured memory, candidate extraction, explicit user approval, relevant retrieval, correction, deletion, export and lifecycle tests. The first backend proposal endpoint is present, but no confirmed-memory persistence or Android approval flow is complete.
 
-The `backend/` directory contains a FastAPI AI gateway with provider adapter, bounded context, owner-scoped history, SSE, error normalization and optional cost estimation. Backend authentication validates RS256 OIDC access tokens using issuer/audience/JWKS settings. Android uses AppAuth Authorization Code + PKCE, encrypted local session state, token refresh, and Chat UI login/register/logout. See `backend/README.md`, `docs/P3_OIDC_KEYCLOAK_LOCAL.md`, `docs/AI_ARCHITECTURE.md`, `docs/API.md`, and `docs/SECURITY.md`. Backend regression suite: 55 tests and 7 subtests pass locally (mock provider environment). Model IDs and interaction-mode routes are allow-listed; streamed token usage/cost is captured when the provider supports it. Android Gradle build, Keycloak startup, live provider call, deployed HTTPS and VPN-free Iranian network tests remain unverified.
-## Verification and release acceptance
-
-See [docs/FINAL_ACCEPTANCE.md](docs/FINAL_ACCEPTANCE.md) for the exact checks already executed, the environment blockers, and the remaining live integration gates. GitHub Actions is configured in `.github/workflows/ci.yml` for backend tests, Android unit tests, debug/release APK builds, and emulator instrumentation tests. A configured workflow is not a passing workflow; build verification requires a successful CI run.
-
-
-## Android and Keycloak integration verification
-
-GitHub Actions workflow `.github/workflows/ci.yml` builds debug and release APK variants, runs Android unit tests, runs instrumentation tests on an API 36 Google Play emulator, and exercises a live Keycloak browser login using a per-run temporary test user. The emulator test uses the local-only `10.0.2.2` bridge and HTTP setting; release builds continue to reject HTTP. Workflow configuration is not a test result: check the Actions run and download the `pes-android-apks` artifact before treating Android build or emulator acceptance as passed.
+Local model execution, automatic online/offline model routing, cloud memory synchronization and Life OS remain out of P4 unless the authoritative roadmap is formally amended. See ADR-021 and ADR-022.
