@@ -91,7 +91,7 @@ class OidcSessionManager(
             val verifier = CodeVerifierUtil.generateRandomCodeVerifier()
             val requestBuilder = AuthorizationRequest.Builder(configuration, clientId, ResponseTypeValues.CODE, Uri.parse(redirectUri))
                 .setCodeVerifier(verifier, CodeVerifierUtil.deriveCodeVerifierChallenge(verifier), AuthorizationRequest.CODE_CHALLENGE_METHOD_S256)
-                .setScopes("openid", "profile", "email")
+                .setScopes("openid")
             if (register) requestBuilder.setAdditionalParameters(mapOf("kc_action" to "register"))
             val request = requestBuilder.build()
             if (requestGeneration == sessionGeneration) {
