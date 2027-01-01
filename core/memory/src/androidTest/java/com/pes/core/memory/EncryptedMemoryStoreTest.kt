@@ -185,4 +185,42 @@ class EncryptedMemoryStoreTest {
 
         assertThrows(Exception::class.java) { repo.list() }
     }
+
+    @Test fun searchExcludesSearchOnlyScopeAndHonorsCharacterBudget() {
+        val repo = store("pes.test.memory.scope")
+        repo.addCandidate(candidate("m-chat").copy(
+            content = "A short useful preference",
+            usageScope = MemoryUsageScope.CHAT_CONTEXT
+        ))
+        repo.addCandidate(candidate("m-search-only").copy(
+            content = "A searchable but private archive entry",
+            usageScope = MemoryUsageScope.SEARCH_ONLY
+        ))
+        repo.approve("m-chat", now = 100L)
+        repo.approve("m-search-only", now = 100L)
+
+        val results = repo.search("useful searchable archive", limit = 5, maxChars = 12)
+        assertTrue(results.isEmpty())
+        assertEquals(
+            listOf("m-chat"),
+            repo.search("preference", limit = 5, maxChars = 100).map { it.id }
+        )
+        assertTrue(repo.search("archive", limit = 5, maxChars = 100).isEmpty())
+    }
+
+    @Test fun accountSpecificStoresCannotReadEachOthersMemories() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val accountA = EncryptedMemoryStore(context, "pes.test.account.a", "test-account-a.enc")
+        val accountB = EncryptedMemoryStore(context, "pes.test.account.b", "test-account-b.enc")
+
+        accountA.addCandidate(candidate("account-a-memory"))
+        accountA.approve("account-a-memory", now = 100L)
+        accountB.addCandidate(candidate("account-b-memory").copy(content = "A separate account goal"))
+        accountB.approve("account-b-memory", now = 100L)
+
+        assertEquals(listOf("account-a-memory"), accountA.confirmedMemories().map { it.id })
+        assertEquals(listOf("account-b-memory"), accountB.confirmedMemories().map { it.id })
+        assertTrue(accountA.search("separate account").isEmpty())
+        assertTrue(accountB.search("software").isEmpty())
+    }
 }
