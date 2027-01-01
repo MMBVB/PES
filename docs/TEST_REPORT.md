@@ -72,3 +72,31 @@ Added (not yet executed in this authoring environment):
 - The emulator job uses a Google Play system image to provide a browser for the AppAuth Custom Tab flow.
 
 These are configured tests, not passing test results. A successful GitHub Actions run is required to mark Android build, emulator, or live Keycloak acceptance as passed.
+
+## Updated CI evidence — 2027-01-01
+
+**Corrective run:** [53099575453](https://github.com/MMBVB/PES/actions/runs/53099575453), application-source commit `cb27e2f88b13455b724ecc2de1b4757515ddccb6`.
+
+| Check | Result |
+|---|---|
+| Backend tests and static checks | Passed |
+| Production Compose configuration validation / backend image build | Passed |
+| Live Keycloak discovery and JWKS smoke test | Passed |
+| Gradle Wrapper and Android toolchain verification | Passed |
+| Android unit tests | Passed |
+| Android lint | Passed |
+| Debug APK build | Passed |
+| Release APK build | Passed |
+| APK common-secret-pattern scan | Passed |
+| APK artifact upload | Passed |
+| Emulator live Keycloak + PES backend instrumentation | Started; still in progress at report time |
+
+The emulator job has started the Keycloak container, created a per-run test user, and started the backend with real OIDC verification and the deterministic CI-only AI provider. The test source exercises browser-based Authorization Code + PKCE login, authenticated streaming chat, refresh after the short-lived access token expires, and RP-initiated logout. Until the job concludes successfully, these flows are **not** counted as passing.
+
+### Important distinction
+
+The CI deterministic provider returns a fixed response and is used only to verify the Android → Keycloak → PES backend → SSE integration. It is not a real external AI provider and is not evidence of provider quality, production uptime, data-processing terms or Iran accessibility. No paid API request, billing activation, provider account or payment method was used.
+
+### Later source changes not covered by run 53099575453
+
+Subsequent commits added P4 extraction/export privacy disclosures, retention enforcement at export time, and an explicit PES_FREE_MODELS gate that blocks non-test requests unless the model and its provider route are allow-listed. Their latest-commit CI runs are queued/in progress separately; do not transfer the earlier pass results to those later changes until the latest run succeeds.
