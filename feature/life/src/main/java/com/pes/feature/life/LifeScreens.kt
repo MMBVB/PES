@@ -163,20 +163,22 @@ fun LifeScreen(repository: LifeRepository?, signedIn: Boolean, onLogin: () -> Un
             onDismissRequest = { if (!busy) showAdd = false },
             title = { Text("وظیفه جدید") },
             text = {
-                OutlinedTextField(
-                    value = draftTitle,
-                    onValueChange = { draftTitle = it.take(160) },
-                    label = { Text("عنوان وظیفه") },
-                    singleLine = true,
-                    enabled = !busy
-                )
-                OutlinedTextField(
-                    value = draftNotes,
-                    onValueChange = { draftNotes = it.take(4_000) },
-                    label = { Text("یادداشت (اختیاری)") },
-                    minLines = 2,
-                    enabled = !busy
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = draftTitle,
+                        onValueChange = { draftTitle = it.take(160) },
+                        label = { Text("عنوان وظیفه") },
+                        singleLine = true,
+                        enabled = !busy
+                    )
+                    OutlinedTextField(
+                        value = draftNotes,
+                        onValueChange = { draftNotes = it.take(4_000) },
+                        label = { Text("یادداشت (اختیاری)") },
+                        minLines = 2,
+                        enabled = !busy
+                    )
+                }
             },
             confirmButton = {
                 TextButton(enabled = draftTitle.isNotBlank() && !busy, onClick = {
