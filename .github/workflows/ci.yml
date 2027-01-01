@@ -226,6 +226,17 @@ jobs:
             -PPES_BACKEND_BASE_URL=http://10.0.2.2:8000
             -Pandroid.testInstrumentationRunnerArguments.pes.oidc.username=pes-ci-user
             -Pandroid.testInstrumentationRunnerArguments.pes.oidc.password=$PES_TEST_PASSWORD
+      - name: Upload Android instrumentation test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pes-android-instrumentation-results
+          if-no-files-found: warn
+          path: |
+            app/build/reports/androidTests/connected/**
+            app/build/outputs/androidTest-results/connected/**
+            core/memory/build/reports/androidTests/connected/**
+            core/memory/build/outputs/androidTest-results/connected/**
       - name: Show backend logs on failure
         if: failure()
         run: cat /tmp/pes-backend.log || true
