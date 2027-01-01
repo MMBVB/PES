@@ -1,6 +1,6 @@
 from __future__ import annotations
 from pydantic import BaseModel, Field, ConfigDict
-from typing import Literal
+from typing import Annotated, Literal
 
 
 class ChatTurn(BaseModel):
@@ -18,6 +18,7 @@ class ChatRequest(BaseModel):
     mode: Literal["companion", "analyst", "coach", "researcher", "executor"] = "companion"
     stream: bool = True
     preferred_model: str | None = Field(default=None, max_length=120)
+    memory_context: list[Annotated[str, Field(min_length=1, max_length=500)]] = Field(default_factory=list, max_length=5)
 
 
 class Usage(BaseModel):
