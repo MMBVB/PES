@@ -9,8 +9,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: pes-ci-${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
-  cancel-in-progress: false
+  # Keep only the newest push/PR run per ref to avoid wasting CI minutes on stale commits.
+  group: pes-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend:
