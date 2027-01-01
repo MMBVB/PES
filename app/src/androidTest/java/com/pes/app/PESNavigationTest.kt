@@ -17,7 +17,7 @@ class PESNavigationTest {
         composeRule.onNodeWithText("تنظیمات پایه").assertIsDisplayed()
         composeRule.onNodeWithText("ذخیره‌سازی محلی").assertExists()
         composeRule.onNodeWithText("اعلان‌ها").assertExists()
-        composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText("اولویت امروز").assertIsDisplayed()
         composeRule.onNodeWithText("درگاه AI · نیازمند ورود امن").assertIsDisplayed()
     }
@@ -32,7 +32,7 @@ class PESNavigationTest {
     @Test fun chatShowsLocalOnlyMessagesWithoutAssistantReply() {
         composeRule.onNodeWithText("گفت‌وگو").performClick()
         composeRule.onNodeWithText("از همین‌جا شروع کن").assertIsDisplayed()
-        composeRule.onNodeWithText("پیامت را بنوی…").performTextInput("سلام PES")
+        composeRule.onNodeWithText("پیامت را بنویس…").performTextInput("سلام PES")
         composeRule.onNodeWithContentDescription("ارسال پیام").performClick()
         composeRule.onNodeWithText("سلام PES").assertIsDisplayed()
     }
