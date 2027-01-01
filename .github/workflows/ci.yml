@@ -131,7 +131,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools" "system-images;android-36;google_apis_playstore;x86_64"
+        run: sdkmanager "platforms;android-36" "platforms;android-35" "build-tools;36.0.0" "platform-tools" "system-images;android-35;google_apis;x86_64"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Start Keycloak for Android emulator integration
@@ -192,9 +192,13 @@ jobs:
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: 35
           arch: x86_64
-          target: google_apis_playstore
+          target: google_apis
+          profile: pixel_2
+          emulator-boot-timeout: 600
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: >-
             ./gradlew connectedDebugAndroidTest :core:memory:connectedDebugAndroidTest --no-daemon
             -PPES_ALLOW_HTTP_DEV=true
