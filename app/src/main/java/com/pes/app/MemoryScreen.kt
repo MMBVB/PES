@@ -68,6 +68,7 @@ fun MemoryScreen(
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
         Text("هیچ پیشنهادی بدون تأیید تو به حافظه قطعی تبدیل نمی‌شود. اطلاعات حساس به‌صورت پیش‌فرض رد می‌شوند.")
+        Text("با انتخاب استخراج، حداکثر ۴۰ پیام اخیر این گفت‌وگو برای ساخت پیشنهادها به Backend و ارائه‌دهنده هوش مصنوعی تنظیم‌شده ارسال می‌شود. هیچ موردی بدون تأیید تو ذخیره نمی‌شود.")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("استفاده از حافظه در گفت‌وگو")
@@ -88,12 +89,13 @@ fun MemoryScreen(
                             putExtra(Intent.EXTRA_TEXT, export)
                         }
                         context.startActivity(Intent.createChooser(intent, "خروجی حافظه PES"))
-                    } catch (failure: Exception) {
+                    } catch (failure: CancellationException) { throw failure }
+                    catch (failure: Exception) {
                         error = failure.message ?: "خروجی گرفتن ناموفق بود."
                     } finally { busy = false }
                 }
             }, enabled = !busy && memoryItems.any { it.status == MemoryStatus.CONFIRMED }) {
-                Text("خروجی امن JSON")
+                Text("خروجی JSON (فقط موارد تأییدشده)")
             }
         }
         Button(
@@ -118,13 +120,15 @@ fun MemoryScreen(
                             },
                             onFailure = { error = it.message ?: "استخراج پیشنهادها ناموفق بود." }
                         )
-                    } catch (failure: Exception) {
+                    } catch (failure: CancellationException) { throw failure }
+                    catch (failure: Exception) {
                         error = failure.message ?: "استخراج پیشنهادها ناموفق بود."
                     } finally { busy = false }
                 }
             }
         ) { Text(if (busy) "در حال بررسی گفت‌وگو…" else "پیشنهاد حافظه از گفت‌وگوی فعلی") }
         if (conversationId.isNullOrBlank()) Text("برای استخراج، ابتدا یک گفت‌وگوی ثبت‌شده با PES انجام بده.")
+        Text("با اشتراک‌گذاری خروجی، محتوای حافظه در اختیار برنامه مقصد قرار می‌گیرد؛ رمزنگاری و نگهداری در آن برنامه تحت کنترل PES نیست.")
         error?.let { Text("خطا: $it") }
         if (loading) Text("در حال بارگذاری حافظه…")
         if (!loading && memoryItems.isEmpty()) Text("هنوز حافظه‌ای ثبت نشده است.")
@@ -138,7 +142,8 @@ fun MemoryScreen(
                             try {
                                 withContext(Dispatchers.IO) { store.approve(item.id) }
                                 refresh()
-                            } catch (failure: Exception) {
+                            } catch (failure: CancellationException) { throw failure }
+                            catch (failure: Exception) {
                                 error = failure.message ?: "تأیید حافظه ناموفق بود."
                             } finally { busy = false }
                         }
@@ -215,7 +220,8 @@ fun MemoryScreen(
                             }
                             pendingDelete = null
                             refresh()
-                        } catch (failure: Exception) { error = failure.message ?: "حذف حافظه ناموفق بود." }
+                        } catch (failure: CancellationException) { throw failure }
+                        catch (failure: Exception) { error = failure.message ?: "حذف حافظه ناموفق بود." }
                         finally { busy = false }
                     }
                 }, enabled = !busy) { Text("حذف") }
