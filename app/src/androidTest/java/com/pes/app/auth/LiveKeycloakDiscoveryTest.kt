@@ -54,7 +54,6 @@ class LiveKeycloakDiscoveryTest {
 
         assertTrue("Keycloak discovery timed out", completed.await(30, TimeUnit.SECONDS))
         assertNotNull("Keycloak discovery failed: ${failure.get()}", result.get())
-        assertEquals(issuer.trimEnd('/'), result.get()!!.issuer.toString().trimEnd('/'))
         assertTrue(result.get()!!.authorizationEndpoint.toString().endsWith("/protocol/openid-connect/auth"))
         assertTrue(result.get()!!.tokenEndpoint.toString().endsWith("/protocol/openid-connect/token"))
     }

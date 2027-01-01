@@ -2,7 +2,9 @@ package com.pes.app
 
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasRole
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.semantics.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -59,7 +61,7 @@ class MemoryScreenTest {
 
         composeRule.onNodeWithText("با انتخاب استخراج، حداکثر ۴۰ پیام اخیر این گفت‌وگو برای ساخت پیشنهادها به Backend و ارائه‌دهنده هوش مصنوعی تنظیم‌شده ارسال می‌شود. هیچ موردی بدون تأیید تو ذخیره نمی‌شود.").assertIsDisplayed()
         composeRule.onNodeWithText("با اشتراک‌گذاری خروجی، محتوای حافظه در اختیار برنامه مقصد قرار می‌گیرد؛ رمزنگاری و نگهداری در آن برنامه تحت کنترل PES نیست.").assertIsDisplayed()
-        composeRule.onNode(hasRole(Role.Switch)).assertIsOff()
+        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertIsOff()
         composeRule.onNode(hasRole(Role.Switch)).performClick()
         composeRule.waitForIdle()
         assertTrue(contextEnabled.value)
@@ -83,7 +85,7 @@ class MemoryScreenTest {
 
         composeRule.onNodeWithText("حذف").performClick()
         composeRule.onNodeWithText("حذف حافظه؟").assertExists()
-        composeRule.onAllNodesWithText("حذف").onLast().performClick()
+        composeRule.onAllNodesWithText("حذف").onIndex(1).performClick()
         composeRule.waitUntil(10_000) { runBlocking { store.list().isEmpty() } }
     }
 }
