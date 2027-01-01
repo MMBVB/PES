@@ -36,12 +36,12 @@ fun MemoryScreen(
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var items by remember { mutableStateOf(store.list()) }
+    var memoryItems by remember { mutableStateOf(store.list()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var editingId by remember { mutableStateOf<String?>(null) }
     var editText by remember { mutableStateOf("") }
-    fun refresh() { items = store.list() }
+    fun refresh() { memoryItems = store.list() }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -71,7 +71,7 @@ fun MemoryScreen(
         error?.let { Text("خطا: $it") }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Text("پیشنهادهای در انتظار تأیید") }
-            items(items.filter { it.status == MemoryStatus.CANDIDATE }, key = { it.id }) { item ->
+            items(memoryItems.filter { it.status == MemoryStatus.CANDIDATE }, key = { it.id }) { item ->
                 MemoryCard(item = item, editing = false, editText = "", onEditText = {},
                     onSave = {}, onApprove = {
                         store.approve(item.id); refresh()
@@ -79,7 +79,7 @@ fun MemoryScreen(
                     onStartEdit = {})
             }
             item { Text("حافظه‌های تأییدشده") }
-            items(items.filter { it.status == MemoryStatus.CONFIRMED }, key = { it.id }) { item ->
+            items(memoryItems.filter { it.status == MemoryStatus.CONFIRMED }, key = { it.id }) { item ->
                 val isEditing = editingId == item.id
                 MemoryCard(item = item, editing = isEditing, editText = if (isEditing) editText else item.content,
                     onEditText = { editText = it },
