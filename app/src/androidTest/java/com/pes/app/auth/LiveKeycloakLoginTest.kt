@@ -43,9 +43,14 @@ class LiveKeycloakLoginTest {
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         fun visibleUi(): String = runCatching {
-            val path = "/sdcard/pes-keycloak-login-window.xml"
-            device.dumpWindowHierarchy(path)
-            File(path).readText().take(12_000)
+            // Keep the hierarchy in the instrumentation app's private cache. Recent
+            // Android versions do not guarantee that /sdcard is readable here.
+            val dump = File(
+                InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
+                "pes-keycloak-login-window.xml"
+            )
+            device.dumpWindowHierarchy(dump)
+            dump.readText().take(12_000)
         }.getOrElse { "Unable to capture browser hierarchy: $it" }
 
         val usernameSelector = By.res("username")
@@ -63,7 +68,7 @@ class LiveKeycloakLoginTest {
         val submit = device.wait(Until.findObject(By.res("kc-login")), TimeUnit.SECONDS.toMillis(10))
             ?: device.wait(Until.findObject(By.text("Sign In")), TimeUnit.SECONDS.toMillis(5))
             ?: device.wait(Until.findObject(By.text("Sign in")), TimeUnit.SECONDS.toMillis(5))
-        assertNotNull("Keycloak sign-in button did not appear; visible UI: ${device.dumpWindowHierarchy("/sdcard/pes-keycloak-login-window.xml")}", submit)
+        assertNotNull("Keycloak sign-in button did not appear; visible UI: ${visibleUi()}", submit)
         submit!!.click()
 
         composeRule.waitUntil(60_000) {
