@@ -53,6 +53,23 @@ class LiveKeycloakLoginTest {
             dump.readText().take(12_000)
         }.getOrElse { "Unable to capture browser hierarchy: $it" }
 
+        // A fresh emulator may launch Chrome's first-run welcome flow before the
+        // AppAuth Custom Tab. Complete only the browser's local onboarding so the
+        // test reaches the real Keycloak page; no account or sync is enabled.
+        repeat(4) {
+            val firstRunAction = listOf(
+                "Accept & continue",
+                "Accept and continue",
+                "Use without an account",
+                "No thanks"
+            ).firstNotNullOfOrNull { label ->
+                device.wait(Until.findObject(By.textContains(label)), TimeUnit.SECONDS.toMillis(2))
+            }
+            if (firstRunAction == null) return@repeat
+            firstRunAction.click()
+            device.waitForIdle(1_500)
+        }
+
         val usernameSelector = By.res("username")
         val passwordSelector = By.res("password")
         val usernameField = device.wait(Until.findObject(usernameSelector), TimeUnit.SECONDS.toMillis(45))

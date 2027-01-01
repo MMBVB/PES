@@ -162,8 +162,13 @@ fun MemoryScreen(
                         scope.launch {
                             busy = true
                             try {
-                                withContext(Dispatchers.IO) { store.edit(item.id, editText) }
+                                val revisedContent = editText.trim()
+                                val revised = withContext(Dispatchers.IO) { store.edit(item.id, revisedContent) }
+                                memoryItems = memoryItems.map { current ->
+                                    if (current.id == revised.id) revised else current
+                                }
                                 editingId = null
+                                editText = ""
                                 refresh()
                             } catch (failure: CancellationException) { throw failure }
                             catch (failure: Exception) { error = failure.message ?: "ویرایش حافظه ناموفق بود." }
