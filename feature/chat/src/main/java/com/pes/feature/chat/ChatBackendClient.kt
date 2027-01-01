@@ -27,7 +27,7 @@ sealed interface ChatBackendEvent {
 
 data class BackendMessage(val id: String, val role: String, val content: String, val createdAt: String, val provider: String? = null, val model: String? = null, val inputTokens: Int? = null, val outputTokens: Int? = null, val costUsdEstimate: Double? = null, val clientMessageId: String? = null)
 interface ChatBackendClient {
-    fun stream(message: String, conversationId: String?, mode: String = "companion", clientMessageId: String? = null): Flow<ChatBackendEvent>
+    fun stream(message: String, conversationId: String?, mode: String = "companion", clientMessageId: String? = null, memoryContext: List<String> = emptyList()): Flow<ChatBackendEvent>
     suspend fun history(conversationId: String): Result<List<BackendMessage>>
     suspend fun deleteConversation(conversationId: String): Result<Unit>
 }
@@ -66,7 +66,7 @@ class HttpChatBackendClient(
         }
     }
 
-    override fun stream(message: String, conversationId: String?, mode: String, clientMessageId: String?): Flow<ChatBackendEvent> = callbackFlow {
+    override fun stream(message: String, conversationId: String?, mode: String, clientMessageId: String?, memoryContext: List<String>): Flow<ChatBackendEvent> = callbackFlow {
         if (message.length > 16_000) { trySend(ChatBackendEvent.Failed("message_too_large")); close(); return@callbackFlow }
         val token = try { tokenProvider.getAccessToken() } catch (_: Exception) { null }
         if (token.isNullOrBlank()) { trySend(ChatBackendEvent.Failed("authentication_not_configured")); close(); return@callbackFlow }
@@ -91,6 +91,7 @@ class HttpChatBackendClient(
                     put("client_message_id", clientMessageId ?: JSONObject.NULL)
                     put("message", message)
                     put("history", org.json.JSONArray()); put("mode", mode); put("stream", true)
+                    put("memory_context", org.json.JSONArray(memoryContext.take(5).map { it.take(500) }))
                 }.toString()
                 connection.outputStream.use { it.write(payload.toByteArray(StandardCharsets.UTF_8)) }
                 val status = connection.responseCode
