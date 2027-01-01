@@ -104,8 +104,13 @@ class ChatViewModel(
             var completed = false
             var completedConversationId: String? = null
             try {
-                val memoryContext = runCatching { memoryContextProvider.relevantMemories(text).take(5).map { it.take(500) } }
-                    .getOrDefault(emptyList())
+                val memoryContext = try {
+                    memoryContextProvider.relevantMemories(text).take(5).map { it.take(500) }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    emptyList()
+                }
                 backend.stream(text, conversationId, mode, clientMessageId, memoryContext).collect { event ->
                     when (event) {
                         is ChatBackendEvent.Started -> {
@@ -178,8 +183,11 @@ class ChatViewModel(
     fun cancelRequest() { requestJob?.cancel(); requestJob = null }
     fun loadHistory() {
         val id = _uiState.value.conversationId ?: return
+        val accountNamespace = savedStateHandle.get<String>("account_namespace")
         viewModelScope.launch {
             backend.history(id).onSuccess { history ->
+                if (savedStateHandle.get<String>("account_namespace") != accountNamespace ||
+                    savedStateHandle.get<String>("conversation_id") != id) return@onSuccess
                 val restoredMessages = history.map { item -> ChatMessage(
                     id = item.id, role = if (item.role == "user") ChatRole.USER else ChatRole.ASSISTANT,
                     text = item.content, status = ChatMessageStatus.COMPLETED, model = item.model,
@@ -218,6 +226,27 @@ class ChatViewModel(
         savedStateHandle["mode"] = "companion"
         _uiState.value = ChatUiState()
         if (id != null) viewModelScope.launch { backend.deleteConversation(id) }
+    }
+
+    /**
+     * Binds the ViewModel to the authenticated account. A different OIDC namespace
+     * invalidates the previous account's conversation ID and any in-flight request.
+     */
+    fun bindAccount(accountNamespace: String) {
+        require(accountNamespace.isNotBlank())
+        val previous = savedStateHandle.get<String>("account_namespace")
+        if (previous == accountNamespace) return
+        cancelRequest()
+        lastUserText = null
+        lastUserMessageId = null
+        lastClientMessageId = null
+        lastMode = "companion"
+        savedStateHandle["account_namespace"] = accountNamespace
+        savedStateHandle.remove<String>("conversation_id")
+        savedStateHandle.remove<String>("last_user_text")
+        savedStateHandle.remove<String>("last_client_message_id")
+        savedStateHandle["mode"] = "companion"
+        _uiState.value = ChatUiState()
     }
 
     /** Clears only local session state (e.g. logout); remote history remains owner-scoped on the backend. */
