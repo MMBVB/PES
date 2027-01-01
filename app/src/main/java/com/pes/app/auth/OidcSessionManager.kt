@@ -21,6 +21,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.security.MessageDigest
+import java.util.Base64
+import org.json.JSONObject
 import kotlin.coroutines.resume
 import java.net.HttpURLConnection
 import java.net.URL
@@ -50,6 +53,9 @@ class OidcSessionManager(
     private val refreshMutex = Mutex()
     private val _signedIn = MutableStateFlow(authState?.let { it.isAuthorized || !it.refreshToken.isNullOrBlank() } == true)
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
+    // A one-way namespace derived from the OIDC subject; never used as authentication.
+    private val _memoryStorageKey = MutableStateFlow(authState?.idToken?.let { memoryNamespace(it, issuer) })
+    val memoryStorageKey: StateFlow<String?> = _memoryStorageKey.asStateFlow()
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
@@ -130,6 +136,7 @@ class OidcSessionManager(
             next.update(tokenResponse, tokenException)
             authState = next
             store.write(next)
+            _memoryStorageKey.value = next.idToken?.let { memoryNamespace(it, issuer) }
             _signedIn.value = next.isAuthorized
             _error.value = null
         }
@@ -152,6 +159,7 @@ class OidcSessionManager(
                 } else {
                     authState = state
                     store.write(state)
+                    _memoryStorageKey.value = state.idToken?.let { memoryNamespace(it, issuer) } ?: _memoryStorageKey.value
                     _signedIn.value = true
                     _error.value = null
                     if (continuation.isActive) continuation.resume(accessToken)
@@ -180,6 +188,7 @@ class OidcSessionManager(
         }
         authState = null
         store.write(null)
+        _memoryStorageKey.value = null
         _signedIn.value = false
         _error.value = remoteLogoutError
     }
@@ -191,6 +200,15 @@ class OidcSessionManager(
     }
 
     fun dispose() = service.dispose()
+
+    private fun memoryNamespace(idToken: String, issuer: String): String? = runCatching {
+        val payload = idToken.split('.').getOrNull(1) ?: return null
+        val claims = JSONObject(String(Base64.getUrlDecoder().decode(payload), Charsets.UTF_8))
+        val subject = claims.optString("sub").takeIf(String::isNotBlank) ?: return null
+        val source = "${issuer.trimEnd('/')}|$subject"
+        MessageDigest.getInstance("SHA-256").digest(source.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte) }
+    }.getOrNull()
 
     companion object {
         const val AUTH_REQUEST_CODE = 7104

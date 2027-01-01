@@ -60,7 +60,16 @@ fun PESNavHost(
     val profileViewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.factory(profileRepository))
     val profileState by profileViewModel.uiState.collectAsStateWithLifecycle()
     val appContext = androidx.compose.ui.platform.LocalContext.current
-    val memoryStore = androidx.compose.runtime.remember(appContext) { EncryptedMemoryStore(appContext) }
+    val memoryStorageKey by authManager.memoryStorageKey.collectAsStateWithLifecycle()
+    val memoryStore = androidx.compose.runtime.remember(appContext, memoryStorageKey) {
+        memoryStorageKey?.let { key ->
+            EncryptedMemoryStore(
+                context = appContext,
+                keyAlias = "pes.memory.$key.aes",
+                fileName = "pes_memory_$key.enc"
+            )
+        }
+    }
     val memoryExtractor = androidx.compose.runtime.remember {
         HttpMemoryCandidateExtractor(com.pes.app.BuildConfig.PES_BACKEND_BASE_URL, authManager.tokenProvider, com.pes.app.BuildConfig.PES_ALLOW_HTTP_DEV)
     }
@@ -74,7 +83,7 @@ fun PESNavHost(
     val chatViewModel: ChatViewModel = viewModel(factory = ChatViewModel.factory(
         chatBackend,
         MemoryContextProvider { query ->
-            withContext(Dispatchers.IO) { memoryStore.search(query).map { it.content } }
+            withContext(Dispatchers.IO) { memoryStore?.search(query)?.map { it.content } ?: emptyList() }
         }
     ))
     val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
@@ -126,14 +135,18 @@ fun PESNavHost(
                 ChatScreen(chatState, chatViewModel::updateDraft, chatViewModel::sendMessage, chatViewModel::clearConversation, chatViewModel::cancelRequest, chatViewModel::retryLastMessage, { navController.popBackStack() }, signedIn, authError, { authManager.login(false) }, { authManager.login(true) }, { authManager.logout(); chatViewModel.forgetConversationLocally() }, chatState.mode, chatViewModel::setMode, { navController.navigate(PESRoutes.MEMORY) })
             }
             composable(PESRoutes.MEMORY) {
-                MemoryScreen(
-                    store = memoryStore,
-                    extractor = memoryExtractor,
-                    conversationId = chatState.conversationId,
-                    // Ask the backend to select its persisted message IDs; in-flight UI IDs are client-local.
-                    sourceMessageIds = emptyList(),
-                    onBack = { navController.popBackStack() }
-                )
+                if (memoryStore == null) {
+                    androidx.compose.material3.Text("برای دسترسی به حافظه، ابتدا با حساب خود وارد شو.")
+                } else {
+                    MemoryScreen(
+                        store = memoryStore,
+                        extractor = memoryExtractor,
+                        conversationId = chatState.conversationId,
+                        // The backend selects persisted message IDs; in-flight UI IDs are client-local.
+                        sourceMessageIds = emptyList(),
+                        onBack = { navController.popBackStack() }
+                    )
+                }
             }
             composable(PESRoutes.LIFE) { LifeScreen() }
             composable(PESRoutes.PROGRESS) { ProgressScreen() }
