@@ -1,34 +1,41 @@
 # Current verified status — 2027-01-01 (supersedes older snapshot statements below)
 
-**Repository HEAD:** 7103d5c0c9b295e7e94484a73fb4902b54161684. The last application-source change is cb27e2f88b13455b724ecc2de1b4757515ddccb6; later commits in this snapshot update documentation only.
+**Repository HEAD:** 44f57832d97e7a146381734213ab992691147b46. **Latest application-source commit:** 1a115dcc924214a639d1bf79deab4ffa3613db39. Later commits in this snapshot update reports only.
 
 ## Latest CI evidence
 
-- Run 53064902451 on source commit 0da8973a: Backend tests/static checks passed; live Keycloak discovery/JWKS passed; Android unit tests, lint, Debug APK, Release APK, APK secret-pattern scan and artifact upload all passed. The emulator job failed during Gradle configuration, not because the application test assertions failed.
-- Root cause from the emulator log: the build script rejected PES_ALLOW_HTTP_DEV=true while configuring the Release build type, even though the requested task was connectedDebugAndroidTest. The emulator eventually booted. The release guard was changed in cb27e2f to enforce the HTTPS/no-local-HTTP rule only when a release task is requested.
-- Corrective run 53099575453 on cb27e2f: Backend tests/static checks passed; live Keycloak discovery/JWKS passed; Android unit tests and lint passed. Debug APK build was in progress at the last observation; Release APK, secret scan, artifact upload and dependent emulator instrumentation were not yet complete.
-- Do not treat a queued/in-progress job as a pass. Re-check run 53099575453 and the newer HEAD run before accepting the source snapshot.
+- Corrective run 53099575453 on application source cb27e2f: Backend tests/static checks, production Compose validation/backend image build, live Keycloak discovery/JWKS, Gradle Wrapper/toolchain verification, Android unit tests, Android lint, Debug APK, Release APK, APK secret-pattern scan and artifact upload all passed.
+- Its dependent emulator job successfully started Keycloak, created an ephemeral test user and started the backend with real OIDC verification plus deterministic CI-only AI. Browser login, refresh, streaming and logout instrumentation is still in progress; no pass is claimed yet.
+- The earlier emulator failure was caused by Gradle evaluating a Release-only HTTPS guard while configuring a Debug instrumentation task. The emulator had booted. The guard was corrected in cb27e2f, and both APK variants then built successfully.
+- P4 source changes after cb27e2f include explicit disclosure before cloud memory extraction, a warning for plaintext Sharesheet export, cancellation propagation, retention enforcement at export time, and an export-expiration instrumentation test. The latest CI run for these changes is still queued/in progress.
+- The latest application-source CI run 53100255268 (commit 1a115dcc, including the zero-cost backend gate) is queued. Do not treat queued/in-progress jobs as passes.
 
 ## P3 acceptance boundary
 
-- Backend suite, production Compose validation and backend image build have passed in the corrective CI attempt (subject to final job conclusion). Live Keycloak discovery/JWKS has passed.
-- Android Gradle Wrapper/toolchain verification, unit tests and lint have passed in the corrective CI attempt. APK packaging and emulator instrumentation are still awaiting final job conclusions.
-- Even after emulator tests pass, no real external AI provider has been connected; CI uses deterministic test provider only. No production backend/IdP deployment, production signing, physical-device UX, or VPN-free Iranian mobile/fixed-network test is claimed.
-- P3 is not accepted until all latest-commit jobs pass and remaining live/device/regional checks are either completed or explicitly retained as blockers.
+- Backend suite, production Compose validation, backend image build, live Keycloak discovery/JWKS, Android unit tests/lint and Debug/Release packaging have passed on cb27e2f.
+- Emulator live Keycloak + backend test remains in progress. The test is designed to exercise browser Authorization Code + PKCE, SSE chat, token refresh after expiry and local logout. The CI AI provider is deterministic, not a real provider.
+- P3 is not accepted until the latest source CI and emulator job pass. No external AI provider, production backend/IdP, production signing, physical-device UX, or ordinary Iranian mobile/fixed-network access has been tested.
 
 ## P4 acceptance boundary
 
-- Memory v1 code now exists: structured lifecycle, authenticated candidate extraction, explicit user approval, AES-GCM/AndroidKeyStore local storage, bounded confirmed-memory retrieval, edit/delete/dispute/retention/export, account-specific local namespaces, and opt-in memory context (off by default).
-- Backend tests and Android instrumentation test source exist. Emulator instrumentation has not yet passed on the current source commit.
-- Migration/rollback is not implemented: unknown schema versions fail closed. Backup/restore, key invalidation, full account-switch/logout tests, TalkBack/RTL acceptance and deletion review remain outstanding.
+- Memory v1 source exists: structured lifecycle, authenticated candidate extraction, explicit approval, AES-GCM/AndroidKeyStore local storage, bounded confirmed-memory retrieval, edit/delete/dispute/retention/export, account-specific local namespaces and opt-in memory context (off by default).
+- Extraction UI discloses that up to 40 recent messages are sent to the configured backend/provider; export warns that the selected destination app controls its own handling. Cancellation is propagated rather than swallowed.
+- Export now applies retention expiry before serializing confirmed memories; an instrumentation test covers exclusion of expired records.
+- Backend and Android test source exists. Latest connected Android instrumentation has not yet passed on the current source commit.
+- Migration/rollback is not implemented; unknown schema versions fail closed. Backup/restore, key invalidation, full account-switch/logout tests, TalkBack/RTL acceptance and complete deletion review remain outstanding.
 - P4 is not accepted. See docs/P4_IMPLEMENTATION_REPORT.md.
 
-## P5 and AI provider evaluation
+## Zero-cost provider gate and evaluation
 
-- Master Blueprint 1.0 defines P5 as Life OS & Tasks: life areas, goals, tasks, events, habits and check-ins, full CRUD and dashboard integration. P5 has not started and must not start until P4 passes its exit gate.
-- Official-source provider research is recorded in docs/AI_PROVIDER_COMPARISON.md. No provider account, API key, payment method, paid tier, wallet top-up or inference request was activated.
+- Outside isolated test mode, backend chat and memory extraction fail closed unless the selected model is explicitly listed in PES_FREE_MODELS and the selected provider matches the configured model-provider route. The checked-in allow-list is empty; a provider key alone cannot authorize an upstream request.
+- Provider research is in docs/AI_PROVIDER_COMPARISON.md. No provider account, API key, payment method, paid tier, wallet top-up or inference request has been activated.
 - Benchmark protocol and honest unmeasured status are in docs/AI_PROVIDER_BENCHMARK_REPORT.md. No quality, latency or Iran-connectivity scores have been invented.
-- OpenRouter :free and Groq Free are candidates for no-payment evaluation only; Iran VPN-free reachability remains unverified. GapGPT offers an initial test credit but charges ongoing API use; Hooshi is pay-per-use. Gemini API region eligibility excludes Iran; Hugging Face Free accounts currently have no inference-provider credits. Local inference remains the long-term zero-cost direction but is not yet implemented or benchmarked.
+- OpenRouter :free and Groq Free remain no-payment evaluation candidates only; Iran VPN-free reachability is unverified. GapGPT offers an initial test credit but charges ongoing API use; Hooshi is pay-per-use. Gemini API region eligibility excludes Iran; Hugging Face Free accounts currently have no inference-provider credits. Local inference remains the long-term zero-cost direction but is not yet implemented or benchmarked.
+
+## P5
+
+- Master Blueprint 1.0 defines P5 as Life OS & Tasks: life areas, goals, tasks, events, habits and check-ins, full CRUD and dashboard integration.
+- P5 has not started and must not start until P4 passes its exit gate.
 
 ---
 # PES Project State
