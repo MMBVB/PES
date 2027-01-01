@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +28,7 @@ import com.pes.core.memory.MemoryItem
 import com.pes.core.memory.MemoryStatus
 import com.pes.feature.chat.MemoryCandidateExtractor
 import kotlinx.coroutines.launch
+import android.content.Intent
 
 @Composable
 fun MemoryScreen(
@@ -36,11 +39,13 @@ fun MemoryScreen(
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var memoryItems by remember { mutableStateOf(store.list()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var editingId by remember { mutableStateOf<String?>(null) }
     var editText by remember { mutableStateOf("") }
+    var pendingDelete by remember { mutableStateOf<MemoryItem?>(null) }
     fun refresh() { memoryItems = store.list() }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -49,6 +54,19 @@ fun MemoryScreen(
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
         Text("هیچ پیشنهادی بدون تأیید تو به حافظه قطعی تبدیل نمی‌شود. اطلاعات حساس به‌صورت پیش‌فرض رد می‌شوند.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = {
+                val export = store.exportConfirmedJson()
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/json"
+                    putExtra(Intent.EXTRA_SUBJECT, "PES memory export")
+                    putExtra(Intent.EXTRA_TEXT, export)
+                }
+                context.startActivity(Intent.createChooser(intent, "خروجی حافظه PES"))
+            }, enabled = memoryItems.any { it.status == MemoryStatus.CONFIRMED }) {
+                Text("خروجی امن JSON")
+            }
+        }
         Button(
             enabled = !busy && !conversationId.isNullOrBlank(),
             onClick = {
@@ -75,7 +93,7 @@ fun MemoryScreen(
                 MemoryCard(item = item, editing = false, editText = "", onEditText = {},
                     onSave = {}, onApprove = {
                         store.approve(item.id); refresh()
-                    }, onDelete = { store.reject(item.id); refresh() },
+                    }, onDelete = { pendingDelete = item },
                     onStartEdit = {})
             }
             item { Text("حافظه‌های تأییدشده") }
@@ -89,10 +107,27 @@ fun MemoryScreen(
                         refresh()
                     },
                     onApprove = {},
-                    onDelete = { store.delete(item.id); refresh() },
+                    onDelete = { pendingDelete = item },
                     onStartEdit = { editingId = item.id; editText = item.content })
             }
         }
+    }
+    pendingDelete?.let { item ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(if (item.status == MemoryStatus.CANDIDATE) "رد پیشنهاد؟" else "حذف حافظه؟") },
+            text = { Text("این عملیات قابل بازگشت نیست. محتوای انتخاب‌شده از حافظه محلی PES حذف می‌شود.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (item.status == MemoryStatus.CANDIDATE) store.reject(item.id) else store.delete(item.id)
+                    pendingDelete = null
+                    refresh()
+                }) { Text("حذف") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("انصراف") }
+            }
+        )
     }
 }
 
