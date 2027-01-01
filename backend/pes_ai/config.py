@@ -29,6 +29,7 @@ class Settings:
     allowed_models: tuple[str, ...] = ()
     mode_routes: dict[str, str] | None = None
     model_provider_routes: dict[str, str] | None = None
+    free_models: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.environment not in {"development", "test", "production"}:
@@ -45,6 +46,10 @@ class Settings:
         for model, provider_name in (self.model_provider_routes or {}).items():
             if not model.strip() or not provider_name.strip() or (self.allowed_models and model not in self.allowed_models):
                 raise ValueError("PES_MODEL_PROVIDER_ROUTES_JSON contains an invalid or non-allow-listed model route")
+        if len(set(self.free_models)) != len(self.free_models) or any(not item.strip() for item in self.free_models):
+            raise ValueError("PES_FREE_MODELS must contain unique non-empty model IDs")
+        if any(model not in self.allowed_models for model in self.free_models):
+            raise ValueError("PES_FREE_MODELS must be a subset of PES_ALLOWED_MODELS")
         if not self.database_path.strip():
             raise ValueError("PES_DATABASE_PATH must not be empty")
         positive = {
@@ -123,4 +128,5 @@ class Settings:
             allowed_models=allowed_models,
             mode_routes=mode_routes,
             model_provider_routes=model_provider_routes,
+            free_models=tuple(dict.fromkeys(x.strip() for x in os.getenv("PES_FREE_MODELS", "").split(",") if x.strip())),
         )
